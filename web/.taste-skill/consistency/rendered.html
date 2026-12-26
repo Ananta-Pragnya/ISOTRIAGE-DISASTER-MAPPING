@@ -1,0 +1,2589 @@
+<!doctype html>
+<html lang="en" data-view="map" data-type="software" data-radius="sharp" data-buttons="solid" data-motion="on"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="page-type" content="software">
+<meta name="site-kind" content="software">
+<title>Isochrone: temporal road-network connectivity in Chennai</title>
+<meta name="description" content="A research workstation for time-to-isolation on the Chennai road network: a terrain spill-fill flood scenario, a widest-path isolation solver over 122,140 nodes, and the uncertainty around both.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0A0E13">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230A0E13'/%3E%3Cpath d='M3 11h10M8 3v8' stroke='%2335C2DE' stroke-width='1.5'/%3E%3Ccircle cx='8' cy='3' r='2' fill='%23C45A50'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<a class="skip" href="#stage">Skip to the map</a>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand__mark" aria-hidden="true"></span>
+    <span class="brand__name">Isochrone</span>
+    <span class="brand__sub">Chennai road network · flood scenario</span>
+  </div>
+
+  <nav class="tabs" role="tablist" aria-label="Workstation views">
+    <button class="tab" role="tab" id="tab-map" aria-controls="view-map" aria-selected="true" data-go="map">Map</button>
+    <button class="tab" role="tab" id="tab-baseline" aria-controls="view-baseline" aria-selected="false" data-go="baseline">Baseline</button>
+    <button class="tab" role="tab" id="tab-algorithm" aria-controls="view-algorithm" aria-selected="false" data-go="algorithm">Algorithm</button>
+    <button class="tab" role="tab" id="tab-validation" aria-controls="view-validation" aria-selected="false" data-go="validation">Validation</button>
+    <button class="tab" role="tab" id="tab-method" aria-controls="view-method" aria-selected="false" data-go="method">Method</button>
+  </nav>
+
+  <div class="topmeta">
+    <span class="kv"><span class="kv__k">nodes</span><span class="kv__v" data-bind="n_nodes">122,140</span></span>
+    <span class="kv"><span class="kv__k">edges</span><span class="kv__v" data-bind="n_edges">139,479</span></span>
+    <span class="kv"><span class="kv__k">settlements</span><span class="kv__v" data-bind="n_places">387</span></span>
+  </div>
+</header>
+
+<main>
+
+<!-- ────────────────────────────── MAP ────────────────────────────── -->
+<section class="view view--map" id="view-map" role="tabpanel" aria-labelledby="tab-map">
+
+  <aside class="rail" aria-label="Layers and parameters">
+    <div class="rail__scroll">
+
+      <section class="block">
+        <h2 class="block__h">Layers</h2>
+        <ul class="layers">
+          <li><label class="chk"><input type="checkbox" id="lay-terrain"><span class="chk__box"></span><span class="chk__t">Elevation relief</span><span class="prov prov--m" title="Measured">M</span></label></li>
+          <li><label class="chk"><input type="checkbox" id="lay-safe" checked=""><span class="chk__box"></span><span class="chk__t">Safe ground ≥ 12 m</span><span class="prov prov--a" title="Assumed threshold">A</span></label></li>
+          <li><label class="chk"><input type="checkbox" id="lay-roads" checked=""><span class="chk__box"></span><span class="chk__t">Road failure state</span><span class="prov prov--s" title="Simulated">S</span></label></li>
+          <li><label class="chk"><input type="checkbox" id="lay-rivers" checked=""><span class="chk__box"></span><span class="chk__t">Waterways &amp; coast seed</span><span class="prov prov--m" title="Measured">M</span></label></li>
+          <li><label class="chk"><input type="checkbox" id="lay-places" checked=""><span class="chk__box"></span><span class="chk__t">Settlements</span><span class="prov prov--s" title="Simulated state">S</span></label></li>
+          <li><label class="chk"><input type="checkbox" id="lay-route" checked=""><span class="chk__box"></span><span class="chk__t">Last accessible route</span><span class="prov prov--s" title="Simulated">S</span></label></li>
+          <li><label class="chk"><input type="checkbox" id="lay-care"><span class="chk__box"></span><span class="chk__t">Hospitals &amp; shelters</span><span class="prov prov--m" title="Measured">M</span></label></li>
+          <li><label class="chk"><input type="checkbox" id="lay-standin"><span class="chk__box"></span><span class="chk__t">Stand-in wet raster</span><span class="prov prov--x" title="Stand-in, not observation">X</span></label></li>
+        </ul>
+      </section>
+
+      <section class="block">
+        <h2 class="block__h">Road state at <span class="mono" data-bind="t_label">t+0 h</span></h2>
+        <ul class="legend">
+          <li><i class="sw sw--failed"></i>Impassable, τ ≤ t<b class="mono" data-bind="leg_failed">559</b></li>
+          <li><i class="sw sw--soon"></i>Fails within 6 h<b class="mono" data-bind="leg_soon">3,475</b></li>
+          <li><i class="sw sw--open"></i>Passable<b class="mono" data-bind="leg_open">134,792</b></li>
+          <li><i class="sw sw--never"></i>Never reached by water<b class="mono" data-bind="leg_never">653</b></li>
+        </ul>
+      </section>
+
+      <section class="block">
+        <h2 class="block__h">Settlement symbols</h2>
+        <ul class="legend legend--sym">
+          <li><i class="sym sym--iso"></i>Isolated by t</li>
+          <li><i class="sym sym--conn"></i>Still connected</li>
+          <li><i class="sym sym--unsure"></i>Dashed ring · MC agreement &lt; 0.5</li>
+          <li><i class="sym sym--size"></i>Radius · population band</li>
+        </ul>
+        <p class="note note--plain">Symbols follow the Monte-Carlo median isolation time; road colour follows the single deterministic solve. The two are different estimates and are reported separately.</p>
+      </section>
+
+      <section class="block">
+        <h2 class="block__h">Scenario parameters</h2>
+        <dl class="params">
+          <dt>Rise rate</dt><dd class="mono"><span data-bind="p_rate">0.5</span> m/h <span class="prov prov--a">A</span></dd>
+          <dt>Safe elevation</dt><dd class="mono"><span data-bind="p_safe">12</span> m <span class="prov prov--a">A</span></dd>
+          <dt>Horizon</dt><dd class="mono"><span data-bind="p_hor">48</span> h</dd>
+          <dt>MC samples</dt><dd class="mono"><span data-bind="p_mc">30</span></dd>
+          <dt>DEM σ</dt><dd class="mono">± <span data-bind="p_sigma">1.5</span> m <span class="prov prov--a">A</span></dd>
+          <dt>Rate range</dt><dd class="mono"><span data-bind="p_range">0.3–0.8</span> m/h</dd>
+          <dt>Flood seeds</dt><dd class="mono"><span data-bind="p_src">1,799</span> nodes</dd>
+        </dl>
+      </section>
+
+      <section class="block">
+        <h2 class="block__h">Provenance</h2>
+        <ul class="provkey">
+          <li><span class="prov prov--m">M</span>Measured · OSM geometry, AWS DEM elevation</li>
+          <li><span class="prov prov--s">S</span>Simulated · flood level, τ, TTI, triage</li>
+          <li><span class="prov prov--a">A</span>Assumed · thresholds, rates, population bands</li>
+          <li><span class="prov prov--x">X</span>Stand-in · a DEM-painted raster, not satellite</li>
+        </ul>
+        <p class="note">No ground-truth road-closure record for Chennai 2015 was available, so nothing here is validated against observed closures.</p>
+      </section>
+
+    </div>
+  </aside>
+
+  <div class="stage" id="stage">
+    <canvas id="map" aria-label="Map of the Chennai road network coloured by modelled failure time. The settlement table beside it carries the same data as text." width="820" height="718"></canvas>
+
+    <div class="hud hud--tl">
+      <div class="hud__t mono" data-bind="hud_time">t+0 h</div>
+      <div class="hud__d mono"><span data-bind="hud_iso">0</span> settlements isolated · <span data-bind="hud_people">0</span> people</div>
+    </div>
+
+    <div class="hud hud--tr">
+      <button class="iconbtn" id="zoom-in" aria-label="Zoom in">+</button>
+      <button class="iconbtn" id="zoom-out" aria-label="Zoom out">−</button>
+      <button class="iconbtn" id="zoom-fit" aria-label="Fit the whole network">⤢</button>
+    </div>
+
+    <div class="hud hud--bl">
+      <div class="scalebar"><span class="scalebar__line" id="scalebar-line" style="width: 103px;"></span><span class="mono" id="scalebar-label">5 km</span></div>
+      <div class="hud__c mono" id="cursor-ll">—</div>
+    </div>
+
+    <p class="hud hud--br attrib">Road geometry © OpenStreetMap contributors (ODbL) · elevation from the AWS Terrain Tiles public dataset</p>
+  </div>
+
+  <aside class="panel" aria-label="Settlement analysis">
+    <div class="detail" id="detail" aria-live="polite">
+      <div class="dt__top">
+        <div>
+          <h3 class="dt__name">Madhavaram</h3>
+          <span class="dt__kind">town · 119,100 people (assumed band) · 9.7 m</span>
+        </div>
+        <span class="dt__act dt__act--go">Go</span>
+      </div>
+      <div class="dt__hero"><span class="dt__tti">20.8</span><span class="dt__u">hours to isolation (median of 30 draws)</span></div>
+      <span class="dt__cap">Still connected at the current hour</span>
+      <div class="iv">
+        <div class="iv__track">
+          <span class="iv__band" style="left:33.125%;width:36.875%"></span>
+          <span class="iv__med" style="left:calc(43.333333333333336% - 1px)"></span>
+        </div>
+        <div class="iv__lab"><span>t+0</span><span>p10 15.9 h · p90 33.6 h</span><span>t+48</span></div>
+      </div>
+      <div class="dt__grid">
+        <div class="dt__f"><span>P(isolated ≤ 48 h)</span><b>0.93</b></div>
+        <div class="dt__f"><span>MC agreement</span><b>0.87</b></div>
+        <div class="dt__f"><span>Deterministic TTI</span><b>22.0 h</b></div>
+        <div class="dt__f"><span>Widest-path check</span><b>22.0 h</b></div>
+        <div class="dt__f"><span>Triage score</span><b>36,688</b></div>
+        <div class="dt__f"><span>Last route out</span><b>122 m</b></div>
+      </div>
+      <div class="dt__bneck">
+        Last route out fails on a <b>residential</b> link at
+        <b>t+22.0 h</b>. That one segment is the bottleneck: every other
+        route is already gone by then.</div></div>
+
+    <div class="panel__bar">
+      <div class="segs" role="group" aria-label="Filter settlements">
+        <button class="seg is-on" data-filter="all">All <b data-bind="c_all">387</b></button>
+        <button class="seg" data-filter="go">Go <b data-bind="c_go">176</b></button>
+        <button class="seg" data-filter="verify">Verify <b data-bind="c_verify">69</b></button>
+        <button class="seg" data-filter="cut">Cut by t <b data-bind="c_cut">1</b></button>
+      </div>
+      <label class="search">
+        <span class="vh">Search settlements</span>
+        <input type="search" id="q" placeholder="Search" autocomplete="off">
+      </label>
+    </div>
+
+    <div class="tablewrap">
+      <table class="tbl" id="tbl">
+        <thead>
+          <tr>
+            <th scope="col"><button class="sortbtn" data-sort="name">Settlement</button></th>
+            <th scope="col" class="num"><button class="sortbtn" data-sort="tti">TTI h</button></th>
+            <th scope="col" class="num"><button class="sortbtn" data-sort="conf">Conf</button></th>
+            <th scope="col" class="num"><button class="sortbtn is-on" data-sort="score">Rank</button></th>
+          </tr>
+        </thead>
+        <tbody id="tbody"><tr data-i="300" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Kargil Nagar</span></td>
+        <td class="num ">0.0</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">88,333</td>
+      </tr><tr data-i="48" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>George Town</span></td>
+        <td class="num faint">24.3</td>
+        <td class="num faint">0.13</td>
+        <td class="num faint">55,969</td>
+      </tr><tr data-i="131" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Pazhavanthangal</span></td>
+        <td class="num faint">24.9</td>
+        <td class="num faint">0.20</td>
+        <td class="num faint">38,873</td>
+      </tr><tr data-i="144" class="is-sel">
+        <td><span class="nm"><i class="dot dot--go"></i>Madhavaram</span></td>
+        <td class="num faint">20.8</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">36,688</td>
+      </tr><tr data-i="287" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>unnamed</span></td>
+        <td class="num faint">24.3</td>
+        <td class="num faint">0.27</td>
+        <td class="num faint">29,962</td>
+      </tr><tr data-i="80" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Puzhuthivakkam</span></td>
+        <td class="num faint">7.6</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">27,859</td>
+      </tr><tr data-i="7" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Mylapore</span></td>
+        <td class="num faint">19.4</td>
+        <td class="num faint">0.40</td>
+        <td class="num faint">25,019</td>
+      </tr><tr data-i="296" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Thiyagaraya Nagar</span></td>
+        <td class="num faint">27.7</td>
+        <td class="num faint">0.33</td>
+        <td class="num faint">24,950</td>
+      </tr><tr data-i="62" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Perungudi</span></td>
+        <td class="num faint">8.4</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">23,129</td>
+      </tr><tr data-i="58" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Adambakkam</span></td>
+        <td class="num faint">11.9</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">21,954</td>
+      </tr><tr data-i="145" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Taramani</span></td>
+        <td class="num faint">11.3</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">20,840</td>
+      </tr><tr data-i="42" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Kotturpuram</span></td>
+        <td class="num faint">22.0</td>
+        <td class="num faint">0.47</td>
+        <td class="num faint">19,560</td>
+      </tr><tr data-i="249" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Karthikeyapuram</span></td>
+        <td class="num faint">20.1</td>
+        <td class="num faint">0.13</td>
+        <td class="num faint">19,278</td>
+      </tr><tr data-i="0" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Alwarpet</span></td>
+        <td class="num faint">24.1</td>
+        <td class="num faint">0.47</td>
+        <td class="num faint">19,240</td>
+      </tr><tr data-i="74" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Foreshore Estate</span></td>
+        <td class="num faint">13.9</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">19,129</td>
+      </tr><tr data-i="77" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Madipakkam</span></td>
+        <td class="num faint">14.0</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">18,989</td>
+      </tr><tr data-i="51" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Vyasarpadi</span></td>
+        <td class="num faint">14.9</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">18,655</td>
+      </tr><tr data-i="93" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Pulianthope</span></td>
+        <td class="num faint">12.6</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">18,244</td>
+      </tr><tr data-i="25" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>MRC Nagar</span></td>
+        <td class="num faint">12.6</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">18,066</td>
+      </tr><tr data-i="139" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Parameswari Nagar</span></td>
+        <td class="num faint">20.7</td>
+        <td class="num faint">0.00</td>
+        <td class="num faint">17,962</td>
+      </tr><tr data-i="165" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Ekkattuthangal</span></td>
+        <td class="num faint">21.3</td>
+        <td class="num ">0.53</td>
+        <td class="num faint">17,860</td>
+      </tr><tr data-i="211" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Srinivasa Nagar</span></td>
+        <td class="num faint">2.3</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">17,766</td>
+      </tr><tr data-i="157" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Choolai</span></td>
+        <td class="num faint">17.9</td>
+        <td class="num ">0.67</td>
+        <td class="num faint">17,346</td>
+      </tr><tr data-i="258" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Thillai Ganga Nagar</span></td>
+        <td class="num faint">22.7</td>
+        <td class="num faint">0.07</td>
+        <td class="num faint">16,990</td>
+      </tr><tr data-i="47" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Kilpauk</span></td>
+        <td class="num faint">23.8</td>
+        <td class="num ">0.53</td>
+        <td class="num faint">16,849</td>
+      </tr><tr data-i="348" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>K Block</span></td>
+        <td class="num faint">24.3</td>
+        <td class="num faint">0.13</td>
+        <td class="num faint">16,216</td>
+      </tr><tr data-i="125" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Kottivakkam</span></td>
+        <td class="num faint">16.1</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">16,137</td>
+      </tr><tr data-i="22" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Chepauk</span></td>
+        <td class="num faint">16.5</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">16,070</td>
+      </tr><tr data-i="270" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Bhuvaneswary Nagar</span></td>
+        <td class="num faint">3.1</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">15,773</td>
+      </tr><tr data-i="61" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Thoraipakkam</span></td>
+        <td class="num faint">15.2</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">15,589</td>
+      </tr><tr data-i="87" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Grace Garden</span></td>
+        <td class="num faint">25.4</td>
+        <td class="num faint">0.13</td>
+        <td class="num faint">15,303</td>
+      </tr><tr data-i="81" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Ram Nagar</span></td>
+        <td class="num faint">2.9</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">15,297</td>
+      </tr><tr data-i="141" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Chintadripet</span></td>
+        <td class="num faint">14.7</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">15,255</td>
+      </tr><tr data-i="71" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Ganapathy Colony</span></td>
+        <td class="num faint">25.8</td>
+        <td class="num faint">0.00</td>
+        <td class="num faint">15,094</td>
+      </tr><tr data-i="353" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Velachery</span></td>
+        <td class="num faint">16.6</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">15,074</td>
+      </tr><tr data-i="32" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>ICF Colony</span></td>
+        <td class="num faint">26.8</td>
+        <td class="num faint">0.00</td>
+        <td class="num faint">14,870</td>
+      </tr><tr data-i="159" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Otteri</span></td>
+        <td class="num faint">16.9</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">14,855</td>
+      </tr><tr data-i="89" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>New Washermanpet</span></td>
+        <td class="num faint">17.2</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">14,735</td>
+      </tr><tr data-i="298" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Sai Nagar</span></td>
+        <td class="num faint">3.6</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">14,555</td>
+      </tr><tr data-i="95" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Purasawalkam</span></td>
+        <td class="num faint">20.4</td>
+        <td class="num ">0.73</td>
+        <td class="num faint">14,489</td>
+      </tr><tr data-i="312" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Lakshmipuram</span></td>
+        <td class="num faint">19.2</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">14,395</td>
+      </tr><tr data-i="271" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>VGP Selva Nagar</span></td>
+        <td class="num faint">3.1</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">14,217</td>
+      </tr><tr data-i="126" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Palavakkam</span></td>
+        <td class="num faint">16.5</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">14,058</td>
+      </tr><tr data-i="130" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Keelkattalai</span></td>
+        <td class="num faint">16.8</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">13,941</td>
+      </tr><tr data-i="37" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Besant Nagar</span></td>
+        <td class="num faint">19.2</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">13,886</td>
+      </tr><tr data-i="223" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Kuberan Nagar</span></td>
+        <td class="num faint">5.3</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">13,753</td>
+      </tr><tr data-i="41" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Thiruvanmiyur</span></td>
+        <td class="num faint">18.1</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">13,378</td>
+      </tr><tr data-i="119" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Ullagaram</span></td>
+        <td class="num faint">16.8</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">13,256</td>
+      </tr><tr data-i="88" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Korukkupet</span></td>
+        <td class="num faint">18.6</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">13,001</td>
+      </tr><tr data-i="303" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Manjampakkam</span></td>
+        <td class="num faint">19.3</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">12,968</td>
+      </tr><tr data-i="83" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Tondiarpet</span></td>
+        <td class="num faint">19.4</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">12,705</td>
+      </tr><tr data-i="50" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Royapuram</span></td>
+        <td class="num faint">18.7</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">12,704</td>
+      </tr><tr data-i="94" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Vepery</span></td>
+        <td class="num faint">21.8</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">12,604</td>
+      </tr><tr data-i="96" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Sembium</span></td>
+        <td class="num faint">16.8</td>
+        <td class="num faint">0.27</td>
+        <td class="num faint">12,505</td>
+      </tr><tr data-i="234" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Vadaperumbakkam</span></td>
+        <td class="num faint">19.7</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">12,439</td>
+      </tr><tr data-i="385" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Perumal Nagar</span></td>
+        <td class="num faint">23.1</td>
+        <td class="num faint">0.20</td>
+        <td class="num faint">12,368</td>
+      </tr><tr data-i="69" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Ayanavaram</span></td>
+        <td class="num faint">22.1</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">12,356</td>
+      </tr><tr data-i="272" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Venus Colony</span></td>
+        <td class="num faint">4.6</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">12,176</td>
+      </tr><tr data-i="53" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Washermanpet</span></td>
+        <td class="num faint">18.9</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">12,031</td>
+      </tr><tr data-i="39" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Little Mount</span></td>
+        <td class="num faint">23.9</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">11,885</td>
+      </tr><tr data-i="203" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Kolathur</span></td>
+        <td class="num faint">21.8</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">11,530</td>
+      </tr><tr data-i="49" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Park Town</span></td>
+        <td class="num faint">21.6</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">11,276</td>
+      </tr><tr data-i="84" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Kodungaiyur</span></td>
+        <td class="num faint">22.0</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">11,121</td>
+      </tr><tr data-i="16" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Royapettah</span></td>
+        <td class="num faint">21.1</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">10,995</td>
+      </tr><tr data-i="242" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Venkateshwara Nagar Colony</span></td>
+        <td class="num faint">5.7</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">10,931</td>
+      </tr><tr data-i="17" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Triplicane</span></td>
+        <td class="num faint">22.3</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">10,756</td>
+      </tr><tr data-i="106" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>NGO Colony</span></td>
+        <td class="num faint">20.1</td>
+        <td class="num faint">0.27</td>
+        <td class="num faint">10,487</td>
+      </tr><tr data-i="226" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Ramalinga Nagar</span></td>
+        <td class="num faint">6.1</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">10,481</td>
+      </tr><tr data-i="368" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Govindan Nagar</span></td>
+        <td class="num faint">6.3</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">10,390</td>
+      </tr><tr data-i="33" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Perambur</span></td>
+        <td class="num faint">21.2</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">10,298</td>
+      </tr><tr data-i="347" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>L Block</span></td>
+        <td class="num faint">23.3</td>
+        <td class="num faint">0.27</td>
+        <td class="num faint">9,821</td>
+      </tr><tr data-i="34" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Sowcarpet</span></td>
+        <td class="num faint">24.1</td>
+        <td class="num faint">0.27</td>
+        <td class="num faint">9,701</td>
+      </tr><tr data-i="208" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Kottur Gardens</span></td>
+        <td class="num faint">23.9</td>
+        <td class="num faint">0.27</td>
+        <td class="num faint">9,538</td>
+      </tr><tr data-i="230" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Venkateshpuram</span></td>
+        <td class="num faint">7.4</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">9,513</td>
+      </tr><tr data-i="319" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Balakrishna Nagar</span></td>
+        <td class="num faint">20.5</td>
+        <td class="num faint">0.33</td>
+        <td class="num faint">8,848</td>
+      </tr><tr data-i="367" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Kandanchavadi</span></td>
+        <td class="num faint">9.2</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">8,584</td>
+      </tr><tr data-i="243" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Tirumalai Nagar</span></td>
+        <td class="num faint">9.3</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">8,531</td>
+      </tr><tr data-i="235" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Swaminathan Nagar</span></td>
+        <td class="num faint">8.8</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">8,314</td>
+      </tr><tr data-i="200" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>AGS Officers Colony</span></td>
+        <td class="num faint">8.8</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">8,082</td>
+      </tr><tr data-i="114" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Aziz Nagar</span></td>
+        <td class="num faint">28.5</td>
+        <td class="num faint">0.27</td>
+        <td class="num faint">8,070</td>
+      </tr><tr data-i="168" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Sapthagiri Colony</span></td>
+        <td class="num faint">21.2</td>
+        <td class="num faint">0.33</td>
+        <td class="num faint">8,001</td>
+      </tr><tr data-i="63" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Nehru Nagar Industrial Estate</span></td>
+        <td class="num faint">9.9</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">7,945</td>
+      </tr><tr data-i="240" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Judge's Colony</span></td>
+        <td class="num faint">9.9</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">7,870</td>
+      </tr><tr data-i="269" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Udhayam Nagar</span></td>
+        <td class="num faint">9.3</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">7,786</td>
+      </tr><tr data-i="244" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Jayendra Colony</span></td>
+        <td class="num faint">9.6</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">7,677</td>
+      </tr><tr data-i="267" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Sony Nagar</span></td>
+        <td class="num faint">24.5</td>
+        <td class="num faint">0.33</td>
+        <td class="num faint">7,625</td>
+      </tr><tr data-i="294" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Stanley Nagar</span></td>
+        <td class="num faint">10.4</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">7,569</td>
+      </tr><tr data-i="374" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Seethakadhi Nagar</span></td>
+        <td class="num faint">25.7</td>
+        <td class="num faint">0.33</td>
+        <td class="num faint">7,549</td>
+      </tr><tr data-i="241" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>MGR Nagar</span></td>
+        <td class="num faint">10.1</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">6,980</td>
+      </tr><tr data-i="245" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Vikram Sarabhai Industrial Estate</span></td>
+        <td class="num faint">10.4</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">6,438</td>
+      </tr><tr data-i="246" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Madura Kali Nagar</span></td>
+        <td class="num faint">11.7</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">6,213</td>
+      </tr><tr data-i="227" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Avvai Nagar</span></td>
+        <td class="num faint">11.5</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">6,037</td>
+      </tr><tr data-i="45" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>NSK Nagar</span></td>
+        <td class="num faint">22.2</td>
+        <td class="num faint">0.47</td>
+        <td class="num faint">5,931</td>
+      </tr><tr data-i="216" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Venkatesapuram</span></td>
+        <td class="num faint">13.2</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,885</td>
+      </tr><tr data-i="228" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Govindaswamy Nagar</span></td>
+        <td class="num faint">13.2</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,688</td>
+      </tr><tr data-i="215" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>VOC Nagar</span></td>
+        <td class="num faint">12.3</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,629</td>
+      </tr><tr data-i="377" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Chinna Mathur</span></td>
+        <td class="num faint">12.3</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,612</td>
+      </tr><tr data-i="359" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>KKD Nagar</span></td>
+        <td class="num faint">13.1</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,603</td>
+      </tr><tr data-i="52" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Basin Bridge</span></td>
+        <td class="num faint">13.5</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,424</td>
+      </tr><tr data-i="137" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Karpagam Garden</span></td>
+        <td class="num faint">23.0</td>
+        <td class="num faint">0.47</td>
+        <td class="num faint">5,399</td>
+      </tr><tr data-i="360" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Erukkanchery</span></td>
+        <td class="num faint">14.3</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,392</td>
+      </tr><tr data-i="147" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Devendra Nagar</span></td>
+        <td class="num faint">16.0</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,356</td>
+      </tr><tr data-i="142" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Mathur MMDA Colony</span></td>
+        <td class="num faint">13.6</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,354</td>
+      </tr><tr data-i="154" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Gangai Nagar</span></td>
+        <td class="num faint">13.7</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,268</td>
+      </tr><tr data-i="127" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Vijaynagar</span></td>
+        <td class="num faint">15.2</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,245</td>
+      </tr><tr data-i="158" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Kannigapuram</span></td>
+        <td class="num faint">13.8</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,236</td>
+      </tr><tr data-i="236" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Kandaswamy Nagar</span></td>
+        <td class="num faint">14.6</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,175</td>
+      </tr><tr data-i="220" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Officers Colony</span></td>
+        <td class="num faint">22.6</td>
+        <td class="num ">0.53</td>
+        <td class="num faint">5,162</td>
+      </tr><tr data-i="214" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Sundarapuram</span></td>
+        <td class="num faint">14.8</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,157</td>
+      </tr><tr data-i="265" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Seshadripuram</span></td>
+        <td class="num faint">14.1</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,146</td>
+      </tr><tr data-i="82" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Sadasiva Nagar</span></td>
+        <td class="num faint">14.3</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,095</td>
+      </tr><tr data-i="218" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Narasimha Nagar</span></td>
+        <td class="num faint">14.9</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,087</td>
+      </tr><tr data-i="149" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>AGS Colony</span></td>
+        <td class="num faint">14.7</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,065</td>
+      </tr><tr data-i="238" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Kannappa Nagar</span></td>
+        <td class="num faint">13.0</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,044</td>
+      </tr><tr data-i="57" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Jothiammal Nagar</span></td>
+        <td class="num faint">14.6</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,043</td>
+      </tr><tr data-i="237" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>NATCO Colony</span></td>
+        <td class="num faint">15.2</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,038</td>
+      </tr><tr data-i="263" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Dhandeeswaram</span></td>
+        <td class="num faint">20.4</td>
+        <td class="num ">0.60</td>
+        <td class="num faint">5,030</td>
+      </tr><tr data-i="262" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Baby Nagar</span></td>
+        <td class="num faint">14.1</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,020</td>
+      </tr><tr data-i="148" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>PTC Colony</span></td>
+        <td class="num faint">14.7</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,013</td>
+      </tr><tr data-i="264" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Seethapathy Nagar</span></td>
+        <td class="num faint">16.3</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">5,011</td>
+      </tr><tr data-i="358" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Amirthammal Colony</span></td>
+        <td class="num faint">21.7</td>
+        <td class="num ">0.60</td>
+        <td class="num faint">4,975</td>
+      </tr><tr data-i="378" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Periya Thoppu</span></td>
+        <td class="num faint">20.3</td>
+        <td class="num ">0.60</td>
+        <td class="num faint">4,945</td>
+      </tr><tr data-i="217" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Gandhinagar</span></td>
+        <td class="num faint">15.5</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">4,889</td>
+      </tr><tr data-i="315" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Shastri Nagar</span></td>
+        <td class="num faint">18.3</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">4,880</td>
+      </tr><tr data-i="70" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Lock Nagar</span></td>
+        <td class="num faint">17.4</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">4,877</td>
+      </tr><tr data-i="143" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Madhavaram Milk Colony</span></td>
+        <td class="num faint">21.5</td>
+        <td class="num ">0.60</td>
+        <td class="num faint">4,838</td>
+      </tr><tr data-i="229" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Sangam Colony</span></td>
+        <td class="num faint">14.6</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">4,826</td>
+      </tr><tr data-i="291" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Moolakothalam</span></td>
+        <td class="num faint">17.5</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">4,779</td>
+      </tr><tr data-i="225" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Sheela Nagar</span></td>
+        <td class="num faint">14.7</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">4,641</td>
+      </tr><tr data-i="361" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Jamalia</span></td>
+        <td class="num faint">17.7</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">4,564</td>
+      </tr><tr data-i="209" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Varadapuram</span></td>
+        <td class="num faint">19.1</td>
+        <td class="num ">0.73</td>
+        <td class="num faint">4,561</td>
+      </tr><tr data-i="91" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Muthamizh Nagar</span></td>
+        <td class="num faint">18.6</td>
+        <td class="num ">0.73</td>
+        <td class="num faint">4,556</td>
+      </tr><tr data-i="19" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Pudupet</span></td>
+        <td class="num faint">15.4</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">4,539</td>
+      </tr><tr data-i="86" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Tollgate</span></td>
+        <td class="num faint">17.6</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">4,534</td>
+      </tr><tr data-i="382" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Chinna Sekkadu</span></td>
+        <td class="num faint">17.2</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">4,525</td>
+      </tr><tr data-i="362" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Chinnaiyan Colony</span></td>
+        <td class="num faint">17.2</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">4,471</td>
+      </tr><tr data-i="15" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Santhome</span></td>
+        <td class="num faint">20.2</td>
+        <td class="num ">0.73</td>
+        <td class="num faint">4,445</td>
+      </tr><tr data-i="123" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Sharma Nagar</span></td>
+        <td class="num faint">15.6</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">4,422</td>
+      </tr><tr data-i="383" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Britania Nagar</span></td>
+        <td class="num faint">18.7</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">4,403</td>
+      </tr><tr data-i="364" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Kakkanji Colony</span></td>
+        <td class="num faint">16.1</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">4,398</td>
+      </tr><tr data-i="90" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Cherian Nagar</span></td>
+        <td class="num faint">17.5</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">4,383</td>
+      </tr><tr data-i="146" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Doveton</span></td>
+        <td class="num faint">17.9</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">4,363</td>
+      </tr><tr data-i="65" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Seethammal Colony</span></td>
+        <td class="num faint">24.4</td>
+        <td class="num ">0.60</td>
+        <td class="num faint">4,341</td>
+      </tr><tr data-i="161" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Mahaveer Colony</span></td>
+        <td class="num faint">24.7</td>
+        <td class="num ">0.60</td>
+        <td class="num faint">4,330</td>
+      </tr><tr data-i="297" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>TNHB Colony</span></td>
+        <td class="num faint">18.4</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">4,253</td>
+      </tr><tr data-i="198" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Dr Ambedkar Nagar</span></td>
+        <td class="num faint">18.4</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">4,204</td>
+      </tr><tr data-i="268" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Tansi Nagar</span></td>
+        <td class="num faint">16.8</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">4,201</td>
+      </tr><tr data-i="150" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Nava Bharath Colony</span></td>
+        <td class="num faint">18.1</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">4,163</td>
+      </tr><tr data-i="257" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Ram Nagar</span></td>
+        <td class="num faint">18.7</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">4,160</td>
+      </tr><tr data-i="375" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Gangai Karai Puram</span></td>
+        <td class="num faint">18.6</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">4,139</td>
+      </tr><tr data-i="204" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Mahatma Gandhi Nagar</span></td>
+        <td class="num faint">20.1</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">4,136</td>
+      </tr><tr data-i="167" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Burma Colony</span></td>
+        <td class="num faint">21.2</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">4,108</td>
+      </tr><tr data-i="107" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Moolakadai</span></td>
+        <td class="num faint">17.8</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">4,101</td>
+      </tr><tr data-i="316" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Ponniammanmedu</span></td>
+        <td class="num faint">19.0</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">4,095</td>
+      </tr><tr data-i="153" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Damodarapuram</span></td>
+        <td class="num faint">20.1</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">4,087</td>
+      </tr><tr data-i="275" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>New Colony</span></td>
+        <td class="num faint">20.0</td>
+        <td class="num ">0.73</td>
+        <td class="num faint">4,086</td>
+      </tr><tr data-i="129" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Union Carbide Colony</span></td>
+        <td class="num faint">22.9</td>
+        <td class="num ">0.67</td>
+        <td class="num faint">3,983</td>
+      </tr><tr data-i="239" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Natesan Colony</span></td>
+        <td class="num faint">16.9</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">3,977</td>
+      </tr><tr data-i="380" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Chinna Kodungaiyur</span></td>
+        <td class="num faint">17.0</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">3,970</td>
+      </tr><tr data-i="133" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Periamet</span></td>
+        <td class="num faint">18.1</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">3,959</td>
+      </tr><tr data-i="288" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Reserve Bank Staff Quarters</span></td>
+        <td class="num faint">28.5</td>
+        <td class="num faint">0.40</td>
+        <td class="num faint">3,940</td>
+      </tr><tr data-i="138" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Jeevarathinam Nagar</span></td>
+        <td class="num faint">21.7</td>
+        <td class="num ">0.73</td>
+        <td class="num faint">3,934</td>
+      </tr><tr data-i="356" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Jawahar Nagar</span></td>
+        <td class="num faint">25.9</td>
+        <td class="num ">0.67</td>
+        <td class="num faint">3,892</td>
+      </tr><tr data-i="292" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>GOCHS Colony</span></td>
+        <td class="num faint">18.9</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">3,857</td>
+      </tr><tr data-i="210" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Tiruvalluvar Nagar</span></td>
+        <td class="num faint">20.9</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">3,855</td>
+      </tr><tr data-i="369" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Gill Nagar</span></td>
+        <td class="num faint">24.2</td>
+        <td class="num ">0.67</td>
+        <td class="num faint">3,839</td>
+      </tr><tr data-i="162" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Urur Kuppam</span></td>
+        <td class="num faint">19.6</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">3,824</td>
+      </tr><tr data-i="117" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Lakshmi Hayagriva Nagar</span></td>
+        <td class="num faint">19.2</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">3,816</td>
+      </tr><tr data-i="207" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Kesavaperumalpuram</span></td>
+        <td class="num faint">19.7</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">3,758</td>
+      </tr><tr data-i="252" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Karpagam Avenue</span></td>
+        <td class="num faint">19.7</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">3,756</td>
+      </tr><tr data-i="273" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>JagannathaPuram</span></td>
+        <td class="num faint">19.3</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">3,747</td>
+      </tr><tr data-i="134" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Sriram Nagar</span></td>
+        <td class="num faint">22.7</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">3,708</td>
+      </tr><tr data-i="206" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Jeth Nagar</span></td>
+        <td class="num faint">22.0</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">3,702</td>
+      </tr><tr data-i="295" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Bharathipuram</span></td>
+        <td class="num faint">18.4</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">3,694</td>
+      </tr><tr data-i="248" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Central Government Officers Quarters, General Pool Accomodation</span></td>
+        <td class="num faint">22.5</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">3,688</td>
+      </tr><tr data-i="181" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Labour Colony</span></td>
+        <td class="num faint">18.1</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">3,683</td>
+      </tr><tr data-i="274" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Rajalakshmi Nagar</span></td>
+        <td class="num faint">19.9</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">3,620</td>
+      </tr><tr data-i="44" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>CIT Nagar</span></td>
+        <td class="num faint">18.9</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">3,615</td>
+      </tr><tr data-i="85" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Old Washermanpet</span></td>
+        <td class="num faint">20.2</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">3,606</td>
+      </tr><tr data-i="155" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Mattankuppam</span></td>
+        <td class="num faint">18.9</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">3,587</td>
+      </tr><tr data-i="251" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Zam Bazaar</span></td>
+        <td class="num faint">20.4</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">3,574</td>
+      </tr><tr data-i="92" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>MKB Nagar</span></td>
+        <td class="num faint">22.5</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">3,564</td>
+      </tr><tr data-i="254" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Ramakrishna Nagar</span></td>
+        <td class="num faint">19.7</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">3,548</td>
+      </tr><tr data-i="164" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Kalaimagal Nagar</span></td>
+        <td class="num faint">23.7</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">3,541</td>
+      </tr><tr data-i="314" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Kumaran Nagar</span></td>
+        <td class="num faint">23.6</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">3,541</td>
+      </tr><tr data-i="135" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Arunachalapuram</span></td>
+        <td class="num faint">23.0</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">3,538</td>
+      </tr><tr data-i="59" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Kasturibai Nagar</span></td>
+        <td class="num faint">22.9</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">3,513</td>
+      </tr><tr data-i="289" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Kaladipet</span></td>
+        <td class="num faint">19.0</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">3,456</td>
+      </tr><tr data-i="213" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Lloyds Colony</span></td>
+        <td class="num faint">20.6</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">3,429</td>
+      </tr><tr data-i="185" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Ganesapuram</span></td>
+        <td class="num faint">22.3</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">3,387</td>
+      </tr><tr data-i="122" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Evening Bazaar</span></td>
+        <td class="num faint">21.9</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">3,369</td>
+      </tr><tr data-i="56" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Todhunter Nagar</span></td>
+        <td class="num faint">22.4</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">3,339</td>
+      </tr><tr data-i="152" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Venkateswara Nagar</span></td>
+        <td class="num faint">22.8</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">3,338</td>
+      </tr><tr data-i="371" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Broadway</span></td>
+        <td class="num faint">23.1</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">3,338</td>
+      </tr><tr data-i="199" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>NGO Colony</span></td>
+        <td class="num faint">23.8</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">3,320</td>
+      </tr><tr data-i="318" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Nesammal Nagar</span></td>
+        <td class="num faint">22.5</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">3,276</td>
+      </tr><tr data-i="293" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Government Estate</span></td>
+        <td class="num faint">21.7</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">3,252</td>
+      </tr><tr data-i="323" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Golden George Nagar</span></td>
+        <td class="num faint">22.7</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">3,194</td>
+      </tr><tr data-i="247" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Vaniya Teynampet</span></td>
+        <td class="num faint">23.9</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">3,186</td>
+      </tr><tr data-i="354" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Vetri Nagar</span></td>
+        <td class="num faint">21.0</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">3,180</td>
+      </tr><tr data-i="151" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Bakthavatchalam Nagar</span></td>
+        <td class="num faint">24.0</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">3,061</td>
+      </tr><tr data-i="379" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Sri Padmagiri Nagar</span></td>
+        <td class="num faint">22.8</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">3,044</td>
+      </tr><tr data-i="64" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Venus Colony</span></td>
+        <td class="num faint">23.8</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">3,022</td>
+      </tr><tr data-i="355" class="">
+        <td><span class="nm"><i class="dot dot--go"></i>Thirupathi Nagar</span></td>
+        <td class="num faint">26.2</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">2,904</td>
+      </tr><tr data-i="1" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Teynampet</span></td>
+        <td class="num faint">30.4</td>
+        <td class="num ">0.67</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="2" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Gopalapuram</span></td>
+        <td class="num faint">24.8</td>
+        <td class="num faint">0.47</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="3" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Nandanam</span></td>
+        <td class="num faint">27.0</td>
+        <td class="num ">0.53</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="4" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Raja Annamalai Puram</span></td>
+        <td class="num faint">23.8</td>
+        <td class="num faint">0.27</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="5" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Abhiramapuram</span></td>
+        <td class="num faint">25.3</td>
+        <td class="num ">0.67</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="6" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>CIT Colony</span></td>
+        <td class="num faint">28.2</td>
+        <td class="num faint">0.07</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="8" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Mandaveli</span></td>
+        <td class="num faint">24.8</td>
+        <td class="num faint">0.27</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="9" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Mahalinga Puram</span></td>
+        <td class="num faint">27.4</td>
+        <td class="num faint">0.27</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="10" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Nungambakkam</span></td>
+        <td class="num faint">34.1</td>
+        <td class="num ">0.67</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="11" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Kodambakkam</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="12" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Ashok Nagar</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="13" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Saidapet</span></td>
+        <td class="num faint">21.6</td>
+        <td class="num faint">0.13</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="14" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>East Abhiramapuram</span></td>
+        <td class="num faint">27.2</td>
+        <td class="num ">0.67</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="18" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Thousand Lights</span></td>
+        <td class="num faint">25.7</td>
+        <td class="num faint">0.07</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="20" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Egmore</span></td>
+        <td class="num faint">22.4</td>
+        <td class="num faint">0.27</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="21" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Island Grounds</span></td>
+        <td class="num faint">17.9</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="23" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Chetpet</span></td>
+        <td class="num faint">32.6</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="24" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Choolaimedu</span></td>
+        <td class="num faint">33.6</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="26" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Saligramam</span></td>
+        <td class="num faint">22.8</td>
+        <td class="num faint">0.07</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="27" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Aminjikarai</span></td>
+        <td class="num faint">27.0</td>
+        <td class="num faint">0.13</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="28" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Arumbakkam</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="29" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Anna Nagar</span></td>
+        <td class="num faint">26.4</td>
+        <td class="num faint">0.20</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="30" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Padi</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="31" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Villivakkam</span></td>
+        <td class="num faint">23.4</td>
+        <td class="num faint">0.47</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="35" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Vallalar Nagar (Mint)</span></td>
+        <td class="num faint">22.8</td>
+        <td class="num faint">0.13</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="36" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Gandhinagar</span></td>
+        <td class="num faint">25.3</td>
+        <td class="num ">0.60</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="38" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Adyar</span></td>
+        <td class="num faint">20.1</td>
+        <td class="num ">0.53</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="40" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Guindy</span></td>
+        <td class="num faint">28.1</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="43" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Kannammapet</span></td>
+        <td class="num faint">17.5</td>
+        <td class="num faint">0.40</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="46" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Shenoy Nagar</span></td>
+        <td class="num faint">37.3</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="54" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Parrys Corner</span></td>
+        <td class="num faint">30.7</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="55" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>West Saidapet</span></td>
+        <td class="num faint">29.7</td>
+        <td class="num faint">0.33</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="60" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Shastri Nagar</span></td>
+        <td class="num faint">28.3</td>
+        <td class="num faint">0.40</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="66" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Poes Garden</span></td>
+        <td class="num faint">25.0</td>
+        <td class="num faint">0.33</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="67" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Anna Nagar East</span></td>
+        <td class="num faint">25.2</td>
+        <td class="num ">0.67</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="68" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Anna Nagar West</span></td>
+        <td class="num faint">34.5</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="72" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Mogappair East</span></td>
+        <td class="num faint">33.7</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="73" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Korattur</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="75" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Srinagar Colony</span></td>
+        <td class="num faint">17.8</td>
+        <td class="num faint">0.47</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="76" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Nanganallur</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="78" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Kannan Nagar</span></td>
+        <td class="num faint">25.1</td>
+        <td class="num ">0.73</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="79" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Balaji Nagar</span></td>
+        <td class="num faint">24.4</td>
+        <td class="num ">0.73</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="97" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Agaram</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="98" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>GKM Colony</span></td>
+        <td class="num faint">23.8</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="99" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Postal Colony</span></td>
+        <td class="num faint">31.3</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="100" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>United India Colony</span></td>
+        <td class="num faint">21.9</td>
+        <td class="num ">0.73</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="101" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Maruthur Gopalan Ramachandran Nagar</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="102" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Jafferkhanpet</span></td>
+        <td class="num faint">25.3</td>
+        <td class="num ">0.73</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="103" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Nesapakkam</span></td>
+        <td class="num faint">30.0</td>
+        <td class="num ">0.73</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="104" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>SBI Colony</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="105" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Mehta Nagar</span></td>
+        <td class="num faint">26.5</td>
+        <td class="num faint">0.47</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="108" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Periyar Nagar</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="109" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Senthil Nagar</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="110" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Nerkundram</span></td>
+        <td class="num faint">26.9</td>
+        <td class="num ">0.60</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="111" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Nandambakkam</span></td>
+        <td class="num faint">40.7</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="112" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Aspiran Garden</span></td>
+        <td class="num faint">29.1</td>
+        <td class="num faint">0.07</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="113" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Kilpauk Garden</span></td>
+        <td class="num faint">31.0</td>
+        <td class="num faint">0.20</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="115" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Kamarajar Colony</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="116" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Virugambakkam</span></td>
+        <td class="num faint">29.6</td>
+        <td class="num faint">0.20</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="118" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Velayudam Colony</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="120" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Moovarasampettai</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="121" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Ellaiamman Colony</span></td>
+        <td class="num faint">22.4</td>
+        <td class="num ">0.60</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="124" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Raj Bhavan</span></td>
+        <td class="num faint">36.1</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="128" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Voltas Colony</span></td>
+        <td class="num faint">25.4</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="132" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Thillai Ganga Nagar</span></td>
+        <td class="num faint">23.9</td>
+        <td class="num faint">0.07</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="136" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Padmanabha Nagar</span></td>
+        <td class="num faint">25.0</td>
+        <td class="num faint">0.13</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="140" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Trustpuram</span></td>
+        <td class="num faint">26.6</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="156" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Rail Nagar</span></td>
+        <td class="num faint">23.5</td>
+        <td class="num ">0.60</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="160" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Sriram Nagar</span></td>
+        <td class="num faint">25.6</td>
+        <td class="num ">0.67</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="163" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Kaveri Rangan Colony</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="166" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Navaratna Gardens</span></td>
+        <td class="num faint">25.7</td>
+        <td class="num ">0.53</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="169" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Balaji Nagar</span></td>
+        <td class="num faint">25.1</td>
+        <td class="num faint">0.47</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="170" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Y Block</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="171" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>W Block</span></td>
+        <td class="num faint">32.2</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="172" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>X Block</span></td>
+        <td class="num faint">28.8</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="173" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Q Block</span></td>
+        <td class="num faint">20.7</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="174" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>R Block</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="175" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>S Block</span></td>
+        <td class="num faint">26.3</td>
+        <td class="num ">0.53</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="176" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>V Block</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="177" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>U Block</span></td>
+        <td class="num faint">27.1</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="178" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>T Block</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="179" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>E Block</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="180" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>F Block</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="182" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Bharathidasan Colony</span></td>
+        <td class="num faint">21.1</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="183" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Kellys</span></td>
+        <td class="num faint">33.0</td>
+        <td class="num ">0.73</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="184" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Lotus Colony</span></td>
+        <td class="num faint">27.0</td>
+        <td class="num ">0.53</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="186" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Sector 10</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="187" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Sector 4</span></td>
+        <td class="num faint">23.4</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="188" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Sector 3</span></td>
+        <td class="num faint">26.8</td>
+        <td class="num ">0.60</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="189" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Sector 2</span></td>
+        <td class="num faint">29.1</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="190" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Sector 5</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="191" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Sector 8</span></td>
+        <td class="num faint">22.5</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="192" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Sector 11</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="193" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Sector 1</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="194" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Sector 6</span></td>
+        <td class="num faint">22.2</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="195" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Sector 7</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="196" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Sector 12</span></td>
+        <td class="num faint">27.2</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="197" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Sector 13</span></td>
+        <td class="num faint">28.3</td>
+        <td class="num ">0.73</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="201" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Rajan Nagar</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="202" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Jayaram Nagar</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="205" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Moola Chatram</span></td>
+        <td class="num faint">26.2</td>
+        <td class="num faint">0.13</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="212" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Puzhal</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="219" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Secretariat Colony</span></td>
+        <td class="num faint">32.9</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="221" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Assisi Nagar</span></td>
+        <td class="num faint">25.5</td>
+        <td class="num faint">0.27</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="222" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Mathur</span></td>
+        <td class="num faint">20.9</td>
+        <td class="num faint">0.07</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="224" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Collector Nagar</span></td>
+        <td class="num faint">28.7</td>
+        <td class="num faint">0.13</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="231" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Kathirvedu</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="232" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Puthagaram</span></td>
+        <td class="num faint">25.0</td>
+        <td class="num faint">0.33</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="233" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Surapet</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="250" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Park Square colony</span></td>
+        <td class="num faint">28.6</td>
+        <td class="num faint">0.33</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="253" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>West Mambalam</span></td>
+        <td class="num faint">24.0</td>
+        <td class="num faint">0.27</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="255" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>NCBS Colony</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="256" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Ram Nagar</span></td>
+        <td class="num faint">28.0</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="259" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>AA Block</span></td>
+        <td class="num faint">38.5</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="260" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>AB Block</span></td>
+        <td class="num faint">28.0</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="261" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>AC Block</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="266" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Seva Nagar</span></td>
+        <td class="num faint">20.7</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="276" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Annai Sathya Nagar</span></td>
+        <td class="num faint">26.8</td>
+        <td class="num ">0.67</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="277" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Sri Ragavendra Nagar</span></td>
+        <td class="num faint">23.7</td>
+        <td class="num ">0.60</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="278" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Chowdhary Nagar</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="279" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Janaki Nagar</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="280" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Sri Laxmi Nagar</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="281" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Suresh Nagar</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="282" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Thirumalai Nagar</span></td>
+        <td class="num faint">34.8</td>
+        <td class="num ">0.67</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="283" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Alwarthirunagar</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="284" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Gandhi Nagar</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="285" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Veerappa Nagar</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="286" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>St. Thomas Mount Cantonment</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="290" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Nanganallur Co-op Society Colony</span></td>
+        <td class="num faint">31.7</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="299" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>K.K.Nagar</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="301" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Nazarethpuram</span></td>
+        <td class="num faint">26.0</td>
+        <td class="num faint">0.07</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="302" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Thirumangalam</span></td>
+        <td class="num faint">36.7</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="304" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Kavankarai</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="305" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Madhangakuppam</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="306" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Shanmugapuram</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="307" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Mannurpet</span></td>
+        <td class="num faint">25.7</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="308" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Thiru Vi Ka Nagar</span></td>
+        <td class="num faint">22.0</td>
+        <td class="num faint">0.33</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="309" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Alandur</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="310" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Koyambedu</span></td>
+        <td class="num faint">28.9</td>
+        <td class="num faint">0.07</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="311" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Vadapalani</span></td>
+        <td class="num faint">35.3</td>
+        <td class="num ">0.60</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="313" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Srinivasa Nagar</span></td>
+        <td class="num faint">20.8</td>
+        <td class="num ">0.67</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="317" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>TNHB Colony</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="320" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>AVM Avenue</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="321" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Natesan Nagar</span></td>
+        <td class="num faint">37.1</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="322" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Padi Pudhu Nagar</span></td>
+        <td class="num faint">27.5</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="324" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Sector 9</span></td>
+        <td class="num faint">24.7</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="325" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>AD Block</span></td>
+        <td class="num faint">32.1</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="326" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>AE Block</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="327" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>AF Block</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="328" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>AG Block</span></td>
+        <td class="num faint">22.9</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="329" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>AH Block</span></td>
+        <td class="num faint">40.2</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="330" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>AI Block</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="331" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>AJ Block</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="332" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>AK Block</span></td>
+        <td class="num faint">22.4</td>
+        <td class="num ">0.60</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="333" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>AL Block</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="334" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>AM Block</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="335" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Jawahar Colony</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="336" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Kurinji Colony</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="337" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>A Block</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="338" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>B Block</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="339" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>C Block</span></td>
+        <td class="num faint">38.7</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="340" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>D Block</span></td>
+        <td class="num faint">34.5</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="341" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Shanthi Colony</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="342" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Z Block</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="343" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>P Block</span></td>
+        <td class="num faint">27.2</td>
+        <td class="num faint">0.27</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="344" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>O Block</span></td>
+        <td class="num faint">23.4</td>
+        <td class="num ">0.53</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="345" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>N Block</span></td>
+        <td class="num faint">24.5</td>
+        <td class="num faint">0.40</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="346" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>M Block</span></td>
+        <td class="num faint">23.0</td>
+        <td class="num faint">0.13</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="349" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>J Block</span></td>
+        <td class="num faint">21.1</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="350" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>I Block</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="351" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>H Block</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="352" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>G Block</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="357" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Anjugam Nagar</span></td>
+        <td class="num faint">23.2</td>
+        <td class="num faint">0.33</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="363" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Rajaji Nagar</span></td>
+        <td class="num faint">20.4</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="365" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Thathan Kuppam</span></td>
+        <td class="num faint">38.1</td>
+        <td class="num ">0.87</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="366" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>SIDCO Nagar</span></td>
+        <td class="num faint">43.0</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="370" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Lakshmi Colony</span></td>
+        <td class="num faint">23.2</td>
+        <td class="num faint">0.40</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="372" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Flower Bazaar</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="373" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Mannadi</span></td>
+        <td class="num faint">24.3</td>
+        <td class="num ">0.80</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="376" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Tirumurthy Nagar</span></td>
+        <td class="num faint">—</td>
+        <td class="num ">1.00</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="381" class="">
+        <td><span class="nm"><i class="dot dot--verify"></i>Arul Nagar</span></td>
+        <td class="num faint">24.6</td>
+        <td class="num faint">0.33</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="384" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Vinayaga Puram</span></td>
+        <td class="num faint">21.9</td>
+        <td class="num ">0.67</td>
+        <td class="num faint">—</td>
+      </tr><tr data-i="386" class="">
+        <td><span class="nm"><i class="dot dot--na"></i>Lakshmi Nagar 4th Stage</span></td>
+        <td class="num faint">32.3</td>
+        <td class="num ">0.93</td>
+        <td class="num faint">—</td>
+      </tr></tbody>
+      </table>
+    </div>
+  </aside>
+
+  <footer class="timeline" aria-label="Scenario timeline">
+    <div class="tl__head">
+      <button class="playbtn" id="play" aria-label="Play the scenario">▶</button>
+      <div class="tl__title">
+        <span class="tl__h">Scenario hour</span>
+        <span class="tl__v mono" data-bind="tl_t">t+0 h</span>
+      </div>
+      <div class="tl__stats">
+        <span class="kv"><span class="kv__k">isolated</span><span class="kv__v mono" data-bind="tl_iso">0</span></span>
+        <span class="kv"><span class="kv__k">people cut off</span><span class="kv__v mono" data-bind="tl_people">0</span></span>
+        <span class="kv"><span class="kv__k">road nodes under water</span><span class="kv__v mono" data-bind="tl_frac">0%</span></span>
+      </div>
+    </div>
+    <div class="tl__chart">
+      <canvas id="tlchart" width="1064" height="72"></canvas>
+      <input type="range" id="scrub" min="0" max="48" step="1" value="0" aria-label="Scenario hour, 0 to 48">
+    </div>
+  </footer>
+</section>
+
+<!-- ──────────────────────────── BASELINE ──────────────────────────── -->
+<section class="view doc" id="view-baseline" role="tabpanel" aria-labelledby="tab-baseline" hidden="">
+  <div class="doc__wrap">
+    <header class="doc__head">
+      <h2>Does the network answer differ from the water answer?</h2>
+      <p class="lede">The cheap alternative to this whole project is to rank neighbourhoods by how much water sits on them. If that ranking matched Isochrone's, the graph work would buy nothing. This view compares the two on the same <span class="mono" data-bind="b_n">386</span> settlements.</p>
+    </header>
+
+    <div class="figrow">
+      <figure class="fig">
+        <div class="fig__plot"><canvas id="b-scatter"></canvas></div>
+        <figcaption class="fig__cap">
+          <span class="fig__t">Isolation urgency against inundation extent</span>
+          <span class="fig__s">Each point is one settlement. Axes are ranks, so a perfect match would lie on the diagonal.</span>
+        </figcaption>
+      </figure>
+      <div class="stats">
+        <div class="stat">
+          <span class="stat__k">Spearman ρ · decision-time extent</span>
+          <span class="stat__v mono" data-bind="b_sp_now">0.669</span>
+          <span class="stat__n">Rank correlation at the 12 h decision point</span>
+        </div>
+        <div class="stat">
+          <span class="stat__k">Spearman ρ · 48 h extent</span>
+          <span class="stat__v mono" data-bind="b_sp_hor">0.109</span>
+          <span class="stat__n">Collapses because extent saturates: 48 h × 0.5 m/h submerges the bounding box</span>
+        </div>
+        <div class="stat">
+          <span class="stat__k">Top-20 overlap</span>
+          <span class="stat__v mono" data-bind="b_jac">0.67</span>
+          <span class="stat__n">Jaccard of the two priority lists at 12 h</span>
+        </div>
+        <div class="stat">
+          <span class="stat__k">Distance to hospital</span>
+          <span class="stat__v mono" data-bind="b_sp_hosp">-0.278</span>
+          <span class="stat__n">A proximity-only ranking is close to unrelated</span>
+        </div>
+      </div>
+    </div>
+
+    <section class="sub">
+      <h3>Extent gets more informative the longer you wait</h3>
+      <p>Inundation extent inside a 500 m buffer, scored against the isolation label at four decision times. It is weakest exactly when a triage decision would be taken.</p>
+      <table class="tbl tbl--doc" id="b-sweep"><thead><tr>
+        <th scope="col">Decision time</th><th scope="col" class="num">Water level</th>
+        <th scope="col" class="num">AUC</th><th scope="col" class="num">Spearman ρ</th><th scope="col" class="num">Mean inundated fraction</th>
+      </tr></thead><tbody><tr>
+      <td>t+3 h</td>
+      <td class="num">1.5 m</td>
+      <td class="num">0.611</td>
+      <td class="num">0.548</td>
+      <td class="num">1%</td>
+    </tr><tr>
+      <td>t+6 h</td>
+      <td class="num">3.0 m</td>
+      <td class="num">0.632</td>
+      <td class="num">0.592</td>
+      <td class="num">2%</td>
+    </tr><tr>
+      <td>t+12 h</td>
+      <td class="num">6.0 m</td>
+      <td class="num">0.724</td>
+      <td class="num">0.669</td>
+      <td class="num">9%</td>
+    </tr><tr>
+      <td>t+24 h</td>
+      <td class="num">12.0 m</td>
+      <td class="num">0.929</td>
+      <td class="num">0.865</td>
+      <td class="num">50%</td>
+    </tr></tbody></table>
+    </section>
+
+    <section class="sub sub--split">
+      <div>
+        <h3>Urgent by network, quiet by water</h3>
+        <p class="sub__n">Top-20 by time-to-isolation, not top-20 by extent at 12 h. These are the settlements a water-extent map would miss.</p>
+        <ul class="cases" id="b-netonly"><li>
+      <span class="cs__n">Govindan Nagar</span>
+      <span class="cs__d">TTI 5.4 h · 59% inundated · 2.7 m · isolation rank 8 vs extent rank 23</span>
+    </li><li>
+      <span class="cs__n">Stanley Nagar</span>
+      <span class="cs__d">TTI 8.5 h · 47% inundated · 3.3 m · isolation rank 16 vs extent rank 28</span>
+    </li><li>
+      <span class="cs__n">Swaminathan Nagar</span>
+      <span class="cs__d">TTI 8.5 h · 46% inundated · 3.5 m · isolation rank 17 vs extent rank 29</span>
+    </li><li>
+      <span class="cs__n">Udhayam Nagar</span>
+      <span class="cs__d">TTI 8.9 h · 58% inundated · 4.1 m · isolation rank 18 vs extent rank 24</span>
+    </li></ul>
+      </div>
+      <div>
+        <h3>Wet by water, patient by network</h3>
+        <p class="sub__n">Top-20 by extent at 12 h, not top-20 by time-to-isolation. Flooded locally, yet still holding a road out.</p>
+        <ul class="cases" id="b-extonly"><li>
+      <span class="cs__n">Nehru Nagar Industrial Estate</span>
+      <span class="cs__d">TTI 10.0 h · 96% inundated · 3.0 m · isolation rank 23 vs extent rank 5</span>
+    </li><li>
+      <span class="cs__n">Judge's Colony</span>
+      <span class="cs__d">TTI 10.0 h · 95% inundated · 3.1 m · isolation rank 23 vs extent rank 7</span>
+    </li><li>
+      <span class="cs__n">MGR Nagar</span>
+      <span class="cs__d">TTI 10.0 h · 86% inundated · 5.3 m · isolation rank 23 vs extent rank 12</span>
+    </li><li>
+      <span class="cs__n">Vikram Sarabhai Industrial Estate</span>
+      <span class="cs__d">TTI 10.0 h · 69% inundated · 6.4 m · isolation rank 23 vs extent rank 19</span>
+    </li></ul>
+      </div>
+    </section>
+
+    <p class="caveat"><b>Read this carefully.</b> Both rankings come from the same spill-fill flood field, so this measures whether the <em>graph step</em> changes the answer, not whether either ranking is right. The isolation label is produced by the same model that produces TTI, so the AUC column is internal recovery, not external accuracy. The cohort is 386 of 387 settlements: one has no route to ground above 12 m under any scenario, so it has no isolation time to rank.</p>
+  </div>
+</section>
+
+<!-- ─────────────────────────── ALGORITHM ─────────────────────────── -->
+<section class="view doc" id="view-algorithm" role="tabpanel" aria-labelledby="tab-algorithm" hidden="">
+  <div class="doc__wrap">
+    <header class="doc__head">
+      <h2>Time-to-isolation is a widest path, not a shortest one</h2>
+      <p class="lede">A settlement keeps its road out until <em>every</em> route is cut. So its isolation time is the best bottleneck over all routes: a max-min quantity. Drag the failure times below and watch the answer move. This is the seven-node graph from <span class="mono">widest_path_exercise.py</span>.</p>
+    </header>
+
+    <div class="algo">
+      <div class="algo__viz">
+        <canvas id="a-graph"></canvas>
+      </div>
+
+      <div class="algo__side">
+        <section class="sub">
+          <h3>Road failure times</h3>
+          <div class="sliders" id="a-sliders"><div class="sl">
+        <span class="sl__n">WardA–Hospital</span>
+        <input type="range" min="0" max="13" step="1" value="4" data-e="0" aria-label="Failure time for the WardA to Hospital road">
+        <span class="sl__v" data-ev="0">4</span>
+      </div><div class="sl">
+        <span class="sl__n">WardA–J1</span>
+        <input type="range" min="0" max="13" step="1" value="1" data-e="1" aria-label="Failure time for the WardA to J1 road">
+        <span class="sl__v" data-ev="1">1</span>
+      </div><div class="sl">
+        <span class="sl__n">J1–Shelter</span>
+        <input type="range" min="0" max="13" step="1" value="9" data-e="2" aria-label="Failure time for the J1 to Shelter road">
+        <span class="sl__v" data-ev="2">9</span>
+      </div><div class="sl">
+        <span class="sl__n">WardB–J1</span>
+        <input type="range" min="0" max="13" step="1" value="2" data-e="3" aria-label="Failure time for the WardB to J1 road">
+        <span class="sl__v" data-ev="3">2</span>
+      </div><div class="sl">
+        <span class="sl__n">WardC–Shelter</span>
+        <input type="range" min="0" max="13" step="1" value="0" data-e="4" aria-label="Failure time for the WardC to Shelter road">
+        <span class="sl__v" data-ev="4">0</span>
+      </div><div class="sl">
+        <span class="sl__n">WardD–Hospital</span>
+        <input type="range" min="0" max="13" step="1" value="13" data-e="5" aria-label="Failure time for the WardD to Hospital road">
+        <span class="sl__v" data-ev="5">never</span>
+      </div></div>
+        </section>
+
+        <section class="sub">
+          <h3>Time to isolation</h3>
+          <table class="tbl tbl--doc tbl--tight" id="a-result"><thead><tr>
+            <th scope="col">Ward</th><th scope="col" class="num">TTI</th><th scope="col">Last route out</th>
+          </tr></thead><tbody><tr>
+        <td>WardA</td>
+        <td class="num">4</td>
+        <td class="faint" style="font-size:11px">WardA → Hospital</td>
+      </tr><tr>
+        <td>WardB</td>
+        <td class="num">2</td>
+        <td class="faint" style="font-size:11px">WardB → J1 → Shelter</td>
+      </tr><tr>
+        <td>WardC</td>
+        <td class="num">0</td>
+        <td class="faint" style="font-size:11px">WardC → Shelter</td>
+      </tr><tr>
+        <td>WardD</td>
+        <td class="num">never</td>
+        <td class="faint" style="font-size:11px">WardD → Hospital</td>
+      </tr></tbody></table>
+        </section>
+
+        <section class="sub">
+          <h3>Reverse-time union-find</h3>
+          <p class="sub__n">Edges are added back latest-failing first. The hour at which a ward first joins the safe component is its TTI.</p>
+          <div class="stepper">
+            <button class="btn" id="a-prev" disabled="">Back</button>
+            <button class="btn btn--p" id="a-next">Add next edge</button>
+            <button class="btn" id="a-reset">Reset</button>
+          </div>
+          <ol class="steps" id="a-steps"><li class="is-now"><b>τ ∞</b><span>add WardD–Hospital → <i>WardD reach safe ground, TTI never</i></span></li><li class=""><b>τ 9</b><span>add J1–Shelter</span></li><li class=""><b>τ 4</b><span>add WardA–Hospital → <i>WardA reach safe ground, TTI 4</i></span></li><li class=""><b>τ 2</b><span>add WardB–J1 → <i>WardB reach safe ground, TTI 2</i></span></li><li class=""><b>τ 1</b><span>add WardA–J1</span></li><li class=""><b>τ 0</b><span>add WardC–Shelter → <i>WardC reach safe ground, TTI 0</i></span></li></ol>
+        </section>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────────────────────── VALIDATION ────────────────────────── -->
+<section class="view doc" id="view-validation" role="tabpanel" aria-labelledby="tab-validation" hidden="">
+  <div class="doc__wrap">
+    <header class="doc__head">
+      <h2>What has been checked, and what has not</h2>
+      <p class="lede">Three different things could be true or false here: that the solver computes what it claims, that the ranking survives its parameters, and that the answer matches reality. The first two were tested. The third was not.</p>
+    </header>
+
+    <div class="verdicts">
+      <article class="vcard vcard--pass">
+        <span class="vcard__tag">Checked</span>
+        <h3>The solver computes the stated quantity</h3>
+        <p>Two independent oracles, a per-threshold breadth-first search and NetworkX connectivity, reproduce the engine on 500 random graphs, 10 hand-worked cases and 3 monotonicity properties.</p>
+      </article>
+      <article class="vcard vcard--pass">
+        <span class="vcard__tag">Checked</span>
+        <h3>Two unrelated algorithms agree on the real graph</h3>
+        <p>A maximum-bottleneck Dijkstra run backwards from safe ground reproduces the reverse-time union-find for <span class="mono" data-bind="v_cross">387</span> of <span class="mono" data-bind="v_crosstot">387</span> settlements on all <span class="mono" data-bind="v_edges">139,479</span> edges.</p>
+      </article>
+      <article class="vcard vcard--pass">
+        <span class="vcard__tag">Checked</span>
+        <h3>The ranking is invariant to the rise rate</h3>
+        <p>Rate rescales time, so it cannot reorder settlements. Spearman ρ = 1.000 against the 0.5 m/h base at every rate tested.</p>
+      </article>
+      <article class="vcard vcard--warn">
+        <span class="vcard__tag">Fragile</span>
+        <h3>The counts move with the safe threshold</h3>
+        <p>Settlements isolated within 48 h range from <span class="mono" data-bind="v_isolo">141</span> to <span class="mono" data-bind="v_isohi">284</span> across safe elevations of 10–14 m. The <em>order</em> holds up far better than the headcount.</p>
+      </article>
+      <article class="vcard vcard--fail">
+        <span class="vcard__tag">Not validated</span>
+        <h3>Nothing here is compared with observed road closures</h3>
+        <p>No georeferenced record of which Chennai roads were impassable in December 2015 was found. Without it, accuracy is unmeasured, and this interface does not claim it.</p>
+      </article>
+      <article class="vcard vcard--fail">
+        <span class="vcard__tag">Stand-in</span>
+        <h3>The “observed” raster is not satellite data</h3>
+        <p>The raster shipped with this project is painted from the elevation model, not observed by satellite. Seeding it marks <span class="mono" data-bind="v_wet">5,929</span> road nodes wet at t+0, and <span data-bind="v_standin_effect">leaves the Go / Verify split unchanged at 176 / 69.</span> Reading it as evidence would be circular: it largely restates the terrain the model already uses.</p>
+      </article>
+    </div>
+
+    <section class="sub">
+      <h3>Safe-elevation sweep</h3>
+      <p class="sub__n">Each row re-runs the whole pipeline at a different definition of safe ground and compares the ranking to the 12 m base.</p>
+      <table class="tbl tbl--doc" id="v-safe"><thead><tr>
+        <th scope="col">Safe elevation</th><th scope="col" class="num">Spearman ρ vs base</th>
+        <th scope="col" class="num">Top-20 overlap</th><th scope="col" class="num">Isolated within 48 h</th>
+      </tr></thead><tbody><tr>
+      <td>10.0 m</td>
+      <td class="num">0.867</td>
+      <td class="num">0.905</td>
+      <td class="num">141</td>
+    </tr><tr>
+      <td>11.0 m</td>
+      <td class="num">0.942</td>
+      <td class="num">0.905</td>
+      <td class="num">177</td>
+    </tr><tr>
+      <td>12.0 m <span class="faint">(base)</span></td>
+      <td class="num">1.000</td>
+      <td class="num">1.000</td>
+      <td class="num">209</td>
+    </tr><tr>
+      <td>13.0 m</td>
+      <td class="num">0.956</td>
+      <td class="num">1.000</td>
+      <td class="num">247</td>
+    </tr><tr>
+      <td>14.0 m</td>
+      <td class="num">0.927</td>
+      <td class="num">1.000</td>
+      <td class="num">284</td>
+    </tr></tbody></table>
+    </section>
+
+    <section class="sub">
+      <h3>Elevation-error ensemble</h3>
+      <p class="sub__n">How often each settlement lands in the top 20 across <span class="mono" data-bind="v_mc">25</span> draws of DEM error. A settlement that enters and leaves the list is a settlement whose priority is not resolved by this data.</p>
+      <div class="bars" id="v-ens"><div class="bar">
+        <span class="bar__n" title="Venkateshpuram">Venkateshpuram</span>
+        <span class="bar__t"><span class="bar__f" style="width:96%"></span></span>
+        <span class="bar__v">96%</span>
+      </div><div class="bar">
+        <span class="bar__n" title="Govindan Nagar">Govindan Nagar</span>
+        <span class="bar__t"><span class="bar__f" style="width:96%"></span></span>
+        <span class="bar__v">96%</span>
+      </div><div class="bar">
+        <span class="bar__n" title="Puzhuthivakkam">Puzhuthivakkam</span>
+        <span class="bar__t"><span class="bar__f" style="width:96%"></span></span>
+        <span class="bar__v">96%</span>
+      </div><div class="bar">
+        <span class="bar__n" title="Perungudi">Perungudi</span>
+        <span class="bar__t"><span class="bar__f" style="width:80%"></span></span>
+        <span class="bar__v">80%</span>
+      </div><div class="bar">
+        <span class="bar__n" title="AGS Officers Colony">AGS Officers Colony</span>
+        <span class="bar__t"><span class="bar__f" style="width:76%"></span></span>
+        <span class="bar__v">76%</span>
+      </div><div class="bar">
+        <span class="bar__n" title="Swaminathan Nagar">Swaminathan Nagar</span>
+        <span class="bar__t"><span class="bar__f" style="width:72%"></span></span>
+        <span class="bar__v">72%</span>
+      </div><div class="bar">
+        <span class="bar__n" title="Tirumalai Nagar">Tirumalai Nagar</span>
+        <span class="bar__t"><span class="bar__f" style="width:68%"></span></span>
+        <span class="bar__v">68%</span>
+      </div><div class="bar">
+        <span class="bar__n" title="Nehru Nagar Industrial Estate">Nehru Nagar Industrial Estate</span>
+        <span class="bar__t"><span class="bar__f" style="width:68%"></span></span>
+        <span class="bar__v">68%</span>
+      </div><div class="bar">
+        <span class="bar__n" title="Udhayam Nagar">Udhayam Nagar</span>
+        <span class="bar__t"><span class="bar__f" style="width:56%"></span></span>
+        <span class="bar__v">56%</span>
+      </div><div class="bar">
+        <span class="bar__n" title="Judge's Colony">Judge's Colony</span>
+        <span class="bar__t"><span class="bar__f" style="width:56%"></span></span>
+        <span class="bar__v">56%</span>
+      </div><div class="bar">
+        <span class="bar__n" title="Jayendra Colony">Jayendra Colony</span>
+        <span class="bar__t"><span class="bar__f" style="width:52%"></span></span>
+        <span class="bar__v">52%</span>
+      </div><div class="bar">
+        <span class="bar__n" title="Kandanchavadi">Kandanchavadi</span>
+        <span class="bar__t"><span class="bar__f" style="width:52%"></span></span>
+        <span class="bar__v">52%</span>
+      </div><div class="bar">
+        <span class="bar__n" title="Stanley Nagar">Stanley Nagar</span>
+        <span class="bar__t"><span class="bar__f" style="width:44%"></span></span>
+        <span class="bar__v">44%</span>
+      </div><div class="bar">
+        <span class="bar__n" title="Island Grounds">Island Grounds</span>
+        <span class="bar__t"><span class="bar__f" style="width:28%"></span></span>
+        <span class="bar__v">28%</span>
+      </div><div class="bar">
+        <span class="bar__n" title="MGR Nagar">MGR Nagar</span>
+        <span class="bar__t"><span class="bar__f" style="width:20%"></span></span>
+        <span class="bar__v">20%</span>
+      </div><div class="bar">
+        <span class="bar__n" title="Vikram Sarabhai Industrial Estate">Vikram Sarabhai Industrial Estate</span>
+        <span class="bar__t"><span class="bar__f" style="width:16%"></span></span>
+        <span class="bar__v">16%</span>
+      </div><div class="bar">
+        <span class="bar__n" title="Adambakkam">Adambakkam</span>
+        <span class="bar__t"><span class="bar__f" style="width:8%"></span></span>
+        <span class="bar__v">8%</span>
+      </div><div class="bar">
+        <span class="bar__n" title="Avvai Nagar">Avvai Nagar</span>
+        <span class="bar__t"><span class="bar__f" style="width:8%"></span></span>
+        <span class="bar__v">8%</span>
+      </div><div class="bar">
+        <span class="bar__n" title="Taramani">Taramani</span>
+        <span class="bar__t"><span class="bar__f" style="width:8%"></span></span>
+        <span class="bar__v">8%</span>
+      </div></div>
+      <p class="sub__n"><span class="mono" data-bind="v_always">10</span> always in the top 20 · <span class="mono" data-bind="v_some">19</span> sometimes · <span class="mono" data-bind="v_never">357</span> never</p>
+    </section>
+  </div>
+</section>
+
+<!-- ───────────────────────────── METHOD ──────────────────────────── -->
+<section class="view doc" id="view-method" role="tabpanel" aria-labelledby="tab-method" hidden="">
+  <div class="doc__wrap">
+    <header class="doc__head">
+      <h2>How a number on the map is produced</h2>
+      <p class="lede">Five stages run offline in Python; this page only draws their output. Every stage below names what it consumes, what it emits, and whether the result is measured or simulated.</p>
+    </header>
+
+    <ol class="pipe">
+      <li class="pipe__s">
+        <span class="pipe__n">01</span>
+        <div><h3>Road graph and terrain <span class="prov prov--m">M</span></h3>
+        <p>OpenStreetMap ways for Chennai become an undirected graph of <span class="mono" data-bind="m_nodes">122,140</span> nodes and <span class="mono" data-bind="m_edges">139,479</span> edges. Each node takes an elevation from the AWS Terrain Tiles dataset.</p>
+        <p class="pipe__k">Known limit: one-way tags are read but not enforced, so the graph is more connected than the street network.</p></div>
+      </li>
+      <li class="pipe__s">
+        <span class="pipe__n">02</span>
+        <div><h3>Spill-fill water level <span class="prov prov--s">S</span></h3>
+        <p>Water enters at waterways and at coastal nodes below 0.5 m (<span class="mono" data-bind="m_src">1,799</span> seeds), then spreads over terrain. A Dijkstra relaxation on <span class="mono">max(level, elevation)</span> gives each node the water level at which it first gets wet.</p>
+        <div class="fx"><span class="fx__l">F1</span><code>f(v) = min over paths from a seed of &nbsp;max elevation along the path</code></div></div>
+      </li>
+      <li class="pipe__s">
+        <span class="pipe__n">03</span>
+        <div><h3>Road failure time <span class="prov prov--s">S</span></h3>
+        <p>A road is impassable once both ends are wet. Dividing by the rise rate turns a water level into an hour.</p>
+        <div class="fx"><span class="fx__l">F2</span><code>τ(u,v) = max( f(u), f(v) ) / rate</code></div>
+        <p class="pipe__k">The rate is a pure rescale of time, so it changes the clock but never the order.</p></div>
+      </li>
+      <li class="pipe__s">
+        <span class="pipe__n">04</span>
+        <div><h3>Time to isolation <span class="prov prov--s">S</span></h3>
+        <p>A settlement is connected while one route to ground above <span class="mono" data-bind="m_safe">12</span> m survives. Its isolation time is therefore the best bottleneck over all routes, found by replaying failures backwards through a union-find.</p>
+        <div class="fx"><span class="fx__l">F3</span><code>TTI(s) = max over routes s → safe of &nbsp;min τ on the route</code></div></div>
+      </li>
+      <li class="pipe__s">
+        <span class="pipe__n">05</span>
+        <div><h3>Uncertainty and triage <span class="prov prov--s">S</span></h3>
+        <p><span class="mono" data-bind="m_mc">30</span> Monte-Carlo draws perturb elevation by ±<span class="mono" data-bind="m_sigma">1.5</span> m and the rate across <span class="mono" data-bind="m_range">0.3–0.8</span> m/h, giving an interval and an agreement score.</p>
+        <div class="fx"><span class="fx__l">F4</span><code>urgency = 1 / (1 + TTI / 6)</code></div>
+        <div class="fx"><span class="fx__l">F5</span><code>confidence = 2 · max(p, 1 − p) − 1</code></div>
+        <div class="fx"><span class="fx__l">F6</span><code>score = population × urgency × access / confidence</code></div>
+        <p class="pipe__k">Confidence is agreement between Monte-Carlo draws. It is not a calibrated probability, and it is not evidence that the model is right.</p></div>
+      </li>
+    </ol>
+
+    <section class="sub">
+      <h3>What each quantity rests on</h3>
+      <table class="tbl tbl--doc">
+        <thead><tr><th scope="col">Quantity</th><th scope="col">Basis</th><th scope="col">Status</th></tr></thead>
+        <tbody>
+          <tr><td>Road geometry, place and hospital locations</td><td>OpenStreetMap, downloaded without an account</td><td><span class="prov prov--m">M</span> Measured</td></tr>
+          <tr><td>Node elevation</td><td>AWS Terrain Tiles, ~30 m posting</td><td><span class="prov prov--m">M</span> Measured</td></tr>
+          <tr><td>Water level, τ, TTI, timeline</td><td>Spill-fill scenario over that terrain</td><td><span class="prov prov--s">S</span> Simulated</td></tr>
+          <tr><td>Population per settlement</td><td>Band by OpenStreetMap place type; only 4 of 387 carry a real tag</td><td><span class="prov prov--a">A</span> Assumed</td></tr>
+          <tr><td>Safe elevation, rise rate, DEM σ</td><td>Chosen parameters, swept in Validation</td><td><span class="prov prov--a">A</span> Assumed</td></tr>
+          <tr><td>“Observed” flood raster</td><td>Painted from the elevation model, not satellite</td><td><span class="prov prov--x">X</span> Stand-in</td></tr>
+          <tr><td>Agreement with real road closures</td><td>No georeferenced record located</td><td><span class="prov prov--x">X</span> Unmeasured</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="sub">
+      <h3>Reproducing it</h3>
+      <p class="sub__n">The workstation reads four generated files and nothing else. Rebuild them from the same inputs with:</p>
+      <pre class="code"><code>python flood_seg/chennai_real.py      # fetch OSM roads + AWS elevation
+python flood_seg/chennai_pipeline.py  # flood scenario, isolation, Monte-Carlo
+python research/verify_solver.py      # solver oracles
+python research/baseline.py           # inundation-extent comparison
+python research/sensitivity.py        # parameter sweeps
+python web/build_data.py              # pack the browser bundle</code></pre>
+      <p class="sub__n">Sentinel-1 radar is the one stage that needs a Google Earth Engine account, which is why the shipped raster is a stand-in.</p>
+    </section>
+  </div>
+</section>
+
+</main>
+
+<script src="data/network.js"></script>
+<script src="data/settlements.js"></script>
+<script src="data/context.js"></script>
+<script src="data/analysis.js"></script>
+<script src="assets/core.js"></script>
+<script src="assets/map.js"></script>
+<script src="assets/timeline.js"></script>
+<script src="assets/panels.js"></script>
+<script src="assets/views.js"></script>
+<script src="assets/app.js"></script>
+
+
+</body></html>

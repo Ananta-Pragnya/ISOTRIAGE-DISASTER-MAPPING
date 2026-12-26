@@ -1,0 +1,252 @@
+{
+ "k": 20,
+ "mc": 25,
+ "seed": 0,
+ "safe_elev_sweep": [
+  {
+   "safe_elev": 10.0,
+   "spearman_vs_base": 0.867,
+   "topk_jaccard_vs_base": 0.905,
+   "n_isolated_within_48h": 141,
+   "Nandanam_tti": null,
+   "Jafferkhanpet_tti": null,
+   "Velachery_tti": 14.0,
+   "Saidapet_tti": null,
+   "Kotturpuram_tti": null
+  },
+  {
+   "safe_elev": 11.0,
+   "spearman_vs_base": 0.942,
+   "topk_jaccard_vs_base": 0.905,
+   "n_isolated_within_48h": 177,
+   "Nandanam_tti": null,
+   "Jafferkhanpet_tti": null,
+   "Velachery_tti": 14.0,
+   "Saidapet_tti": null,
+   "Kotturpuram_tti": null
+  },
+  {
+   "safe_elev": 12.0,
+   "spearman_vs_base": 1.0,
+   "topk_jaccard_vs_base": 1.0,
+   "n_isolated_within_48h": 209,
+   "Nandanam_tti": null,
+   "Jafferkhanpet_tti": null,
+   "Velachery_tti": 14.0,
+   "Saidapet_tti": 24.5,
+   "Kotturpuram_tti": 22.1
+  },
+  {
+   "safe_elev": 13.0,
+   "spearman_vs_base": 0.956,
+   "topk_jaccard_vs_base": 1.0,
+   "n_isolated_within_48h": 247,
+   "Nandanam_tti": null,
+   "Jafferkhanpet_tti": null,
+   "Velachery_tti": 14.0,
+   "Saidapet_tti": 24.5,
+   "Kotturpuram_tti": 22.1
+  },
+  {
+   "safe_elev": 14.0,
+   "spearman_vs_base": 0.927,
+   "topk_jaccard_vs_base": 1.0,
+   "n_isolated_within_48h": 284,
+   "Nandanam_tti": 24.5,
+   "Jafferkhanpet_tti": 30.6,
+   "Velachery_tti": 14.0,
+   "Saidapet_tti": 24.5,
+   "Kotturpuram_tti": 22.1
+  }
+ ],
+ "regional_bias_sweep": [
+  {
+   "bias_m": -1.0,
+   "spearman_vs_base": 0.956,
+   "topk_jaccard_vs_base": 1.0,
+   "n_isolated_within_48h": 247
+  },
+  {
+   "bias_m": -0.5,
+   "spearman_vs_base": 0.973,
+   "topk_jaccard_vs_base": 1.0,
+   "n_isolated_within_48h": 231
+  },
+  {
+   "bias_m": 0.0,
+   "spearman_vs_base": 1.0,
+   "topk_jaccard_vs_base": 1.0,
+   "n_isolated_within_48h": 209
+  },
+  {
+   "bias_m": 0.5,
+   "spearman_vs_base": 0.974,
+   "topk_jaccard_vs_base": 1.0,
+   "n_isolated_within_48h": 192
+  },
+  {
+   "bias_m": 1.0,
+   "spearman_vs_base": 0.942,
+   "topk_jaccard_vs_base": 0.905,
+   "n_isolated_within_48h": 177
+  }
+ ],
+ "rate_invariance": {
+  "note": "deterministic ranking is invariant to rate (pure time rescale)",
+  "checks": [
+   {
+    "rate": 0.3,
+    "spearman_vs_base_rate0.5": 1.0
+   },
+   {
+    "rate": 0.5,
+    "spearman_vs_base_rate0.5": 1.0
+   },
+   {
+    "rate": 0.8,
+    "spearman_vs_base_rate0.5": 1.0
+   }
+  ]
+ },
+ "dem_error_ensemble": {
+  "note": "inclusion frequency = fraction of 25 DEM-error draws in which the place is top-20. A STABILITY diagnostic, not a probability of real isolation.",
+  "places_always_topk": 10,
+  "places_sometimes_topk": 19,
+  "places_never_topk": 357,
+  "unstable_top_places": [
+   {
+    "name": "Venkateshpuram",
+    "incl_freq": 0.96,
+    "rank_med": 14,
+    "rank_p10": 11,
+    "rank_p90": 16
+   },
+   {
+    "name": "Govindan Nagar",
+    "incl_freq": 0.96,
+    "rank_med": 10,
+    "rank_p10": 6,
+    "rank_p90": 14
+   },
+   {
+    "name": "Puzhuthivakkam",
+    "incl_freq": 0.96,
+    "rank_med": 13,
+    "rank_p10": 10,
+    "rank_p90": 20
+   },
+   {
+    "name": "Perungudi",
+    "incl_freq": 0.8,
+    "rank_med": 15,
+    "rank_p10": 12,
+    "rank_p90": 23
+   },
+   {
+    "name": "AGS Officers Colony",
+    "incl_freq": 0.76,
+    "rank_med": 17,
+    "rank_p10": 15,
+    "rank_p90": 24
+   },
+   {
+    "name": "Swaminathan Nagar",
+    "incl_freq": 0.72,
+    "rank_med": 18,
+    "rank_p10": 12,
+    "rank_p90": 23
+   },
+   {
+    "name": "Tirumalai Nagar",
+    "incl_freq": 0.68,
+    "rank_med": 17,
+    "rank_p10": 12,
+    "rank_p90": 22
+   },
+   {
+    "name": "Nehru Nagar Industrial Estate",
+    "incl_freq": 0.68,
+    "rank_med": 18,
+    "rank_p10": 13,
+    "rank_p90": 25
+   },
+   {
+    "name": "Udhayam Nagar",
+    "incl_freq": 0.56,
+    "rank_med": 20,
+    "rank_p10": 12,
+    "rank_p90": 26
+   },
+   {
+    "name": "Judge's Colony",
+    "incl_freq": 0.56,
+    "rank_med": 19,
+    "rank_p10": 13,
+    "rank_p90": 25
+   },
+   {
+    "name": "Jayendra Colony",
+    "incl_freq": 0.52,
+    "rank_med": 20,
+    "rank_p10": 18,
+    "rank_p90": 28
+   },
+   {
+    "name": "Kandanchavadi",
+    "incl_freq": 0.52,
+    "rank_med": 19,
+    "rank_p10": 15,
+    "rank_p90": 25
+   },
+   {
+    "name": "Stanley Nagar",
+    "incl_freq": 0.44,
+    "rank_med": 22,
+    "rank_p10": 17,
+    "rank_p90": 33
+   },
+   {
+    "name": "Island Grounds",
+    "incl_freq": 0.28,
+    "rank_med": 124,
+    "rank_p10": 1,
+    "rank_p90": 185
+   },
+   {
+    "name": "MGR Nagar",
+    "incl_freq": 0.2,
+    "rank_med": 23,
+    "rank_p10": 19,
+    "rank_p90": 26
+   },
+   {
+    "name": "Vikram Sarabhai Industrial Estate",
+    "incl_freq": 0.16,
+    "rank_med": 23,
+    "rank_p10": 19,
+    "rank_p90": 26
+   },
+   {
+    "name": "Adambakkam",
+    "incl_freq": 0.08,
+    "rank_med": 30,
+    "rank_p10": 22,
+    "rank_p90": 41
+   },
+   {
+    "name": "Avvai Nagar",
+    "incl_freq": 0.08,
+    "rank_med": 32,
+    "rank_p10": 21,
+    "rank_p90": 49
+   },
+   {
+    "name": "Taramani",
+    "incl_freq": 0.08,
+    "rank_med": 27,
+    "rank_p10": 21,
+    "rank_p90": 35
+   }
+  ]
+ }
+}
