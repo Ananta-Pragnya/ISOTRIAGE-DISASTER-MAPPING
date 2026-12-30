@@ -93,7 +93,7 @@ annotator who has never seen the model) and is logged as a limitation.
 ## 4. Qualitative comparison with the model (NOT a validation metric)
 
 Model values are from the **pure terrain scenario** (`observed=None`, rate 0.5 m/h, seed 0;
-`chennai_real/triage.terrain.json`). This is corroboration on real geography only: because
+`chennai_real/triage.json`). This is corroboration on real geography only: because
 both the scenario and reality flood low ground, agreement is expected even with no predictive
 skill. It cannot speak to *timing*.
 

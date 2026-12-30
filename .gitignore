@@ -1,0 +1,18 @@
+# Generated data. Rebuild with: python run_all.py
+chennai_real/
+research/results/*.png
+
+# Parked experiment outputs: trained weights and test tensors
+colab_results/
+runs/
+
+# Personal notes and study material, not part of the published study
+notes/
+
+# Tooling and build artifacts
+web/.taste-skill/
+web/shots/
+__pycache__/
+*.pyc
+*.bak
+.DS_Store

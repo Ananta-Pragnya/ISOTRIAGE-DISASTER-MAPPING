@@ -1,26 +1,27 @@
-"""Independent verification of the time-to-isolation (TTI) solvers.
+"""Independent verification of the time-to-isolation solvers.
 
-Isochrone computes TTI with a REVERSE-TIME union-find (isolation_engine.time_to_isolation
-and flood_seg.isolation_fast.tti_fast). Both are the same algorithmic idea, so checking
-them against each other only proves they are *consistent*, not *correct*.
+Both production solvers (isolation_engine.time_to_isolation and
+flood_seg.isolation_fast.tti_fast) use reverse-time union-find, so agreement
+between them shows consistency, not correctness.
 
-This module adds two INDEPENDENT oracles built from a different definition of the quantity:
+This module adds two oracles built from a different definition of the quantity:
 
-    TTI(s) = max over paths s->safe of ( min edge failure-time along the path )          (max-min / widest path)
-           = max threshold t such that s reaches a safe node using only edges with t_fail >= t   (threshold reachability)
+    TTI(s) = max over paths s->safe of ( min edge failure-time along path )
+           = max t such that s reaches safe ground using only edges with
+             t_fail >= t
 
-  oracle_threshold : for each distinct t (descending), rebuild the subgraph of edges with
-                     t_fail >= t from scratch and test connectivity to the safe set with a
-                     fresh BFS. First t at which s connects is TTI(s). No reverse-time trick.
-  oracle_networkx  : same threshold sweep, but connectivity via networkx connected components.
+    oracle_threshold   for each distinct t, descending, rebuild the subgraph of
+                       edges with t_fail >= t and test connectivity to the safe
+                       set by fresh BFS; the first t at which s connects is
+                       TTI(s). No reverse-time construction.
+    oracle_networkx    same sweep, connectivity via networkx components.
 
-We then:
-  (1) fuzz engine == fast == oracle_threshold == oracle_networkx on 500 random graphs,
-  (2) check 9 hand-built edge cases (the ones that distinguish max-min from shortest path),
-  (3) check three monotonicity properties the physics requires.
+Three checks: a 500-graph fuzz across all four implementations, nine hand-built
+edge cases that separate max-min from shortest path, and three monotonicity
+properties.
 
-Run:    python research/verify_solver.py          (prints a report, exits non-zero on failure)
-pytest: pytest research/verify_solver.py -q
+    python research/verify_solver.py     report, non-zero exit on failure
+    pytest research/verify_solver.py -q
 """
 from __future__ import annotations
 import itertools, math, os, random, sys
@@ -35,7 +36,7 @@ from flood_seg.isolation_fast import tti_fast
 INF = math.inf
 
 
-# --------------------------------------------------------------------------- oracles
+# oracles
 def oracle_threshold(nodes, edges, settlements, safe):
     """Independent TTI via per-threshold fresh BFS (no reverse-time union-find).
 
@@ -51,7 +52,7 @@ def oracle_threshold(nodes, edges, settlements, safe):
         if s in safe:
             tti[s] = INF
             continue
-        val = 0.0  # default: isolated even with all edges
+        val = 0.0
         for t in thresholds:
             # subgraph of edges that survive to level t, rebuilt from scratch
             adj = {n: [] for n in nodes}
@@ -59,7 +60,7 @@ def oracle_threshold(nodes, edges, settlements, safe):
                 if tf >= t:
                     adj[u].append(v)
                     adj[v].append(u)
-            # BFS from s; is any safe node reachable?
+            # BFS from s to any safe node
             seen = {s}
             stack = [s]
             hit = s in safe
@@ -74,7 +75,7 @@ def oracle_threshold(nodes, edges, settlements, safe):
                         stack.append(y)
             if hit:
                 val = t
-                break  # thresholds descending, so first hit is the max
+                break  # descending, so the first hit is the maximum
         tti[s] = val
     return tti
 
@@ -106,7 +107,7 @@ def oracle_networkx(nodes, edges, settlements, safe):
     return tti
 
 
-# --------------------------------------------------------------------------- adapters
+# adapters
 def run_engine(nodes, edges, settlements, safe):
     return IE.time_to_isolation(
         list(nodes),
@@ -142,7 +143,7 @@ def _same(d1, d2, keys):
     return all(_eq(d1[k], d2[k]) for k in keys)
 
 
-# --------------------------------------------------------------------------- fuzz
+# fuzz
 def random_graph(rng, n_max=9):
     n = rng.randint(3, n_max)
     nodes = [f"n{i}" for i in range(n)]
@@ -151,7 +152,7 @@ def random_graph(rng, n_max=9):
     for a, b in itertools.combinations(range(n), 2):
         if rng.random() < 0.45:
             edges.append((f"n{a}", f"n{b}", rng.choice(weights)))
-    # random safe set (at least try to include one), random settlement set
+    # random safe and settlement sets
     k = rng.randint(1, max(1, n // 2))
     safe = set(rng.sample(nodes, k))
     settlements = [x for x in nodes if x not in safe] or [nodes[0]]
@@ -174,14 +175,14 @@ def fuzz(n_graphs=500, seed=0):
     return mismatches
 
 
-# --------------------------------------------------------------------------- hand cases
+# hand cases
 def hand_cases():
     """Return list of (name, nodes, edges, settlements, safe, expected_dict)."""
     cases = []
 
-    # 1. A LONGER route survives after a SHORTER route fails -> max-min, not shortest path.
-    #    S-a direct edge fails at t=1 (short, 1 hop). S-b-c-SAFE each survives to t=5 (long, 3 hops).
-    #    Shortest path would pick the 1-hop route (fails at 1); widest path keeps the long route (TTI=5).
+    # 1. A longer route outlasts a shorter one. The 1-hop S-a edge fails at t=1;
+    #    the 3-hop S-b-c-SAFE route survives to t=5. Shortest path would return 1,
+    #    widest path returns 5.
     cases.append((
         "longer_route_survives",
         ["S", "b", "c", "SAFE"],
@@ -189,7 +190,7 @@ def hand_cases():
         ["S"], {"SAFE"}, {"S": 5},
     ))
 
-    # 2. Multiple destinations: nearest-failing dest is irrelevant; best dest wins.
+    # 2. With several destinations, the best one wins, not the nearest-failing.
     cases.append((
         "multiple_destinations",
         ["S", "D1", "D2"],
@@ -197,7 +198,7 @@ def hand_cases():
         ["S"], {"D1", "D2"}, {"S": 7},
     ))
 
-    # 3. Disconnected settlement (no edges at all to safe) -> TTI 0.
+    # 3. No edge to safe ground at all gives TTI 0.
     cases.append((
         "disconnected",
         ["S", "SAFE", "x"],
@@ -205,7 +206,7 @@ def hand_cases():
         ["S"], {"SAFE"}, {"S": 0.0},
     ))
 
-    # 4. Equal closure times along the only path -> bottleneck is that shared value.
+    # 4. Equal closure times along the only path: the bottleneck is that value.
     cases.append((
         "equal_times",
         ["S", "m", "SAFE"],
@@ -213,7 +214,7 @@ def hand_cases():
         ["S"], {"SAFE"}, {"S": 3},
     ))
 
-    # 5. Parallel edges between the same pair: the LATER-failing one should win the bottleneck.
+    # 5. Parallel edges between one pair: the later-failing edge carries the route.
     cases.append((
         "parallel_edges",
         ["S", "SAFE"],
@@ -221,7 +222,7 @@ def hand_cases():
         ["S"], {"SAFE"}, {"S": 6},
     ))
 
-    # 6. Settlement IS a destination -> never isolated.
+    # 6. A settlement that is itself a destination is never isolated.
     cases.append((
         "settlement_is_safe",
         ["S", "SAFE"],
@@ -229,7 +230,7 @@ def hand_cases():
         ["S", "SAFE"], {"SAFE"}, {"S": 3, "SAFE": INF},
     ))
 
-    # 7. Missing/absent closure represented as INF (road never fails) -> TTI INF.
+    # 7. A road that never fails is INF, giving TTI INF.
     cases.append((
         "never_fails_inf",
         ["S", "SAFE"],
@@ -237,8 +238,8 @@ def hand_cases():
         ["S"], {"SAFE"}, {"S": INF},
     ))
 
-    # 8. Horizon censoring: a finite but very-late TTI is still finite (not INF).
-    #    The SOLVER returns the true value; censoring at a horizon is a downstream decision.
+    # 8. A very late but finite TTI stays finite. The solver returns the true
+    #    value; censoring at a horizon is a downstream decision.
     cases.append((
         "late_finite_tti",
         ["S", "SAFE"],
@@ -246,8 +247,8 @@ def hand_cases():
         ["S"], {"SAFE"}, {"S": 999},
     ))
 
-    # 9. Multiple access nodes feeding one settlement region (model two accesses as two settlements;
-    #    the region's survival is the MAX of its accesses -- tested by asserting both values).
+    # 9. Two access nodes into one region, modelled as two settlements. The
+    #    region survives as long as its best access, so both values are asserted.
     cases.append((
         "multi_access",
         ["A1", "A2", "j", "SAFE"],
@@ -255,7 +256,7 @@ def hand_cases():
         ["A1", "A2"], {"SAFE"}, {"A1": 2, "A2": 8},
     ))
 
-    # 10. An edge already failed (t_fail=0) cannot carry connectivity -> relies on other routes.
+    # 10. An already-failed edge (t_fail=0) carries no connectivity.
     cases.append((
         "already_failed_edge",
         ["S", "x", "SAFE"],
@@ -277,7 +278,7 @@ def check_hand_cases():
     return fails
 
 
-# --------------------------------------------------------------------------- monotonicity
+# monotonicity
 def check_monotonicity(n_trials=200, seed=1):
     """Physics-required properties, checked on the reference engine:
       (M1) delaying a closure (increasing some t_fail) cannot make TTI earlier.
@@ -290,7 +291,7 @@ def check_monotonicity(n_trials=200, seed=1):
         nodes, edges, settlements, safe = random_graph(rng)
         base = run_engine(nodes, edges, settlements, safe)
 
-        # M1: bump one random finite edge's t_fail upward
+        # M1: raise one finite edge's t_fail
         fin = [i for i, e in enumerate(edges) if math.isfinite(e[2])]
         if fin:
             i = rng.choice(fin)
@@ -302,7 +303,7 @@ def check_monotonicity(n_trials=200, seed=1):
                 if after[s] < base[s] and not _eq(after[s], base[s]):
                     viol.append(("M1_delay_closure", s, base[s], after[s]))
 
-        # M2: add a random extra edge (finite weight)
+        # M2: add an extra finite-weight edge
         if len(nodes) >= 2:
             a, b = rng.sample(nodes, 2)
             e2 = list(edges) + [(a, b, rng.choice([1, 2, 3, 5]))]
@@ -311,7 +312,7 @@ def check_monotonicity(n_trials=200, seed=1):
                 if after[s] < base[s] and not _eq(after[s], base[s]):
                     viol.append(("M2_add_edge", s, base[s], after[s]))
 
-        # M3: promote a random non-safe node to safe
+        # M3: promote a non-safe node to safe
         nonsafe = [x for x in nodes if x not in safe]
         if nonsafe:
             safe2 = set(safe) | {rng.choice(nonsafe)}
@@ -324,7 +325,7 @@ def check_monotonicity(n_trials=200, seed=1):
     return viol
 
 
-# --------------------------------------------------------------------------- pytest hooks
+# pytest hooks
 def test_fuzz_agreement():
     assert fuzz(500, seed=0) == []
 
@@ -337,7 +338,7 @@ def test_monotonicity():
     assert check_monotonicity(200, seed=1) == []
 
 
-# --------------------------------------------------------------------------- CLI
+# CLI
 if __name__ == "__main__":
     ok = True
     print("=" * 70)

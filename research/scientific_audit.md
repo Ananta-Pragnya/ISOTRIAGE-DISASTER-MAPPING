@@ -24,7 +24,7 @@ assumes** and **what it has not shown**, so that nothing is claimed beyond the e
 | confidence | 0–1 | **derived (relabel needed)** | `2·max(p,1−p)−1` = MC *agreement*, not probability |
 | GO / VERIFY | label | **derived (sensitive)** | rule over p_isolated & agreement (see §3) |
 | forecast timeline | wards/people/area by hour | **simulated** | forward replay of the same scenario |
-| "observed" flood | `observed_flood.tif` | **simulated (stand-in)** | U-Net on a DEM-painted synthetic SAR; **not** real Sentinel-1 |
+| "observed" flood | *none ships* | **removed** | a DEM-painted stand-in was tested, changed nothing (176/69 either way), and was deleted along with the observed branch |
 
 **One-line summary:** everything geographic is real; the flood itself is a physically-motivated
 *scenario*, not an observation; the isolation algorithm on top is correct; the uncertainty and

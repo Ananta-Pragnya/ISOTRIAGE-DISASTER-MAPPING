@@ -1,4 +1,4 @@
-/* Isochrone workstation — the four analysis views.
+/* Isochrone workstation: the four analysis views.
    Every number here is read from the generated bundle; none is written by hand. */
 
 (() => {
@@ -8,9 +8,9 @@
   const esc = s => String(s).replace(/[&<>"]/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  /* ================================================================
+  /*
      1. BASELINE — does the graph step change the answer?
-     ================================================================ */
+     */
 
   function rankdata(values) {
     const order = values.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]);
@@ -49,8 +49,8 @@
     const extOnly = new Set(A.baseline.metrics.extent_only_flooded.places.map(p => p.name));
 
     const L = 46, R = 14, T = 14, B = 36;
-    // Rank 1 is "most urgent" and "most flooded". Put both at the far end of
-    // their axis so agreement reads as a rising diagonal, not a falling one.
+    // Rank 1 is most urgent and most flooded; both sit at the far end so
+    // agreement reads as a rising diagonal.
     const px = r => L + ((n - r) / n) * (W - L - R);
     const py = r => T + (r / n) * (H - T - B);
 
@@ -62,10 +62,8 @@
     ctx.beginPath(); ctx.moveTo(px(n), py(n)); ctx.lineTo(px(0), py(0)); ctx.stroke();
     ctx.setLineDash([]);
 
-    /* The two big tie blocks are a real property of the comparison, not noise:
-       settlements with no water in the buffer at 12 h all share one extent rank,
-       and settlements never isolated inside the horizon all share one TTI rank.
-       Name them rather than leaving two unexplained stripes. */
+    // Two tie blocks: places with no water in the buffer at 12 h share one
+    // extent rank, places never isolated in the horizon share one TTI rank.
     const dryN = rows.filter(r => !(r.area_inund_now > 0)).length;
     const neverN = rows.filter(r => r.never_isolated || r.tti_h == null).length;
     const dryRank = n - (dryN - 1) / 2;
@@ -141,9 +139,9 @@
       m.extent_only_flooded.places.map(caseRow).join('');
   }
 
-  /* ================================================================
+  /*
      2. ALGORITHM — the widest-path explorer
-     ================================================================ */
+     */
 
   const NEVER = Infinity;
   const NODES = {
@@ -169,7 +167,7 @@
 
   let stepIdx = 0;
 
-  /* The same reverse-time union-find as widest_path_exercise.py. */
+  // The same reverse-time union-find as widest_path_reference.py.
   function solve(edges) {
     const parent = {}, safe = {};
     Object.keys(NODES).forEach(n => { parent[n] = n; safe[n] = SAFE.has(n); });
@@ -199,7 +197,7 @@
     return { tti, steps, sorted };
   }
 
-  /* Enumerate simple paths on a seven-node graph and keep the widest. */
+  // Enumerate simple paths on a seven-node graph, keep the widest.
   function widestPath(edges, from) {
     const adj = {};
     Object.keys(NODES).forEach(n => (adj[n] = []));
@@ -365,15 +363,14 @@
     });
   }
 
-  /* ================================================================
+  /*
      3. VALIDATION
-     ================================================================ */
+     */
 
   function fillValidation() {
     const s = A.sensitivity;
     const cc = ISO.crosscheck;
     const cfg = ISO.context.config;
-    const ov = ISO.context.observed_variant;
 
     ISO.bind('v_cross', ISO.fmtInt(cc.agree));
     ISO.bind('v_crosstot', ISO.fmtInt(cc.total));
@@ -384,12 +381,7 @@
     ISO.bind('v_isolo', ISO.fmtInt(Math.min(...counts)));
     ISO.bind('v_isohi', ISO.fmtInt(Math.max(...counts)));
 
-    // State what the stand-in raster actually does, rather than asserting it.
-    ISO.bind('v_wet', ISO.fmtInt(ov.nodes_wet));
-    const same = ov.wards_go === cfg.wards_go && ov.wards_verify === cfg.wards_verify;
-    ISO.bind('v_standin_effect', same
-      ? `leaves the Go / Verify split unchanged at ${cfg.wards_go} / ${cfg.wards_verify}.`
-      : `moves the Go / Verify split from ${cfg.wards_go} / ${cfg.wards_verify} to ${ov.wards_go} / ${ov.wards_verify}.`);
+    ISO.bind('v_split', `${cfg.wards_go} / ${cfg.wards_verify}`);
 
     document.querySelector('#v-safe tbody').innerHTML = s.safe_elev_sweep.map(r => `<tr>
       <td>${r.safe_elev.toFixed(1)} m${r.safe_elev === cfg.safe_elev_m ? ' <span class="faint">(base)</span>' : ''}</td>
@@ -413,9 +405,9 @@
       </div>`).join('');
   }
 
-  /* ================================================================
+  /*
      4. METHOD + topbar
-     ================================================================ */
+     */
 
   function fillStatic() {
     const c = ISO.context.config;
@@ -440,7 +432,7 @@
     ISO.bind('m_range', c.rate_range.join('–'));
   }
 
-  /* ---------- wiring ------------------------------------------------- */
+  // wiring
 
   fillStatic();
   fillBaseline();
@@ -459,7 +451,7 @@
   document.getElementById('a-reset').onclick = () => { stepIdx = 0; renderAlgo(); };
 
   ISO.on('shown', v => {
-    /* draw at once, then again next frame in case layout is still settling */
+    // again next frame, in case layout is still settling
     if (v === 'baseline') { drawScatter(); requestAnimationFrame(drawScatter); }
     if (v === 'algorithm') { drawGraph(); requestAnimationFrame(drawGraph); }
   });

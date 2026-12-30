@@ -1,4 +1,4 @@
-/* Isochrone workstation — scenario timeline.
+/* Isochrone workstation: scenario timeline.
    Two series over the 48-hour horizon: road nodes under water (area) and
    settlements that have lost every route to safe ground (step line). */
 
@@ -97,7 +97,7 @@
     ctx.fill();
   }
 
-  /* ---------- time ------------------------------------------------- */
+  // time
 
   function setTime(t) {
     const v = Math.max(0, Math.min(HOR, Math.round(t)));
@@ -125,7 +125,7 @@
 
   scrub.addEventListener('input', () => setTime(Number(scrub.value)));
 
-  /* ---------- play ------------------------------------------------- */
+  // play
 
   let timer = null;
   function stop() {

@@ -1,4 +1,4 @@
-/* Isochrone workstation — canvas map.
+/* Isochrone workstation: canvas map.
 
    139,479 road segments are far too many to re-path every frame, so the
    geometry is baked once into Path2D objects held in WORLD coordinates and
@@ -13,9 +13,8 @@
   const ctx = cv.getContext('2d', { alpha: false });
   const stage = document.getElementById('stage');
 
-  /* The base network is deliberately quiet. At t+0 roughly 97% of edges are
-     passable, so "passable" is the ground colour of the whole map; only
-     failure and imminent failure are allowed to carry saturation. */
+  // ~97% of edges are passable at t+0, so passable is the ground colour and
+  // only failure and imminent failure carry saturation.
   const COL = {
     bg:     '#0A0E13',
     never:  '#1E2730',
@@ -25,7 +24,6 @@
     safe:   'rgba(91,156,128,0.16)',
     river:  '#27485E',
     care:   '#5B9C80',
-    standin:'rgba(200,88,76,0.45)',
     route:  '#8FE2F2',
     sel:    '#FFFFFF',
   };
@@ -35,7 +33,7 @@
 
   const net = ISO.net, st = ISO.state;
 
-  /* tier per edge: 0 arterial, 1 distributor, 2 local */
+  // tier per edge: 0 arterial, 1 distributor, 2 local
   const TIER = (() => {
     const map = { 0: 0, 1: 0, 2: 0, 3: 1, 4: 1, 5: 1, 8: 1, 6: 2, 7: 2, 9: 2 };
     const t = new Uint8Array(net.m);
@@ -43,9 +41,9 @@
     return t;
   })();
 
-  /* ---------- static geometry, built once -------------------------- */
+  // static geometry, built once
 
-  let pathSafe = null, pathRiver = null, pathsElev = null, pathStandin = null;
+  let pathSafe = null, pathRiver = null, pathsElev = null;
 
   function buildStatic() {
     const { e, elev, safeElev, elevLo, elevHi } = net;
@@ -71,16 +69,9 @@
         if (k === 0) pathRiver.moveTo(x, y); else pathRiver.lineTo(x, y);
       }
     }
-
-    pathStandin = new Path2D();
-    for (const [la, lo] of ISO.context.standin_wet) {
-      const x = ISO.projX(lo), y = ISO.projY(la);
-      pathStandin.moveTo(x, y);
-      pathStandin.lineTo(x, y);
-    }
   }
 
-  /* ---------- failure-state geometry, rebuilt per hour ------------- */
+  // failure-state geometry, rebuilt per hour
 
   let pathsState = null, stateCounts = [0, 0, 0, 0], builtHour = -1;
 
@@ -113,7 +104,7 @@
     ISO.bind('leg_never', ISO.fmtInt(stateCounts[3]));
   }
 
-  /* ---------- view ------------------------------------------------- */
+  // view
 
   const view = { cx: 0.5, cy: 0.5, scale: 1000 };
   let W = 0, H = 0, dpr = 1;
@@ -140,7 +131,7 @@
   const ux = px => (px - W / 2) / view.scale + view.cx;
   const uy = py => (py - H / 2) / view.scale + view.cy;
 
-  /* ---------- render ------------------------------------------------ */
+  // render
 
   function render() {
     if (!W || !H) return;
@@ -173,7 +164,7 @@
     }
 
     if (st.layers.roads) {
-      // draw quiet states first so failures sit on top
+      // quiet states first, failures on top
       for (const s of [3, 2, 1, 0]) {
         ctx.strokeStyle = [COL.failed, COL.soon, COL.open, COL.never][s];
         for (let tier = 2; tier >= 0; tier--) {
@@ -187,13 +178,6 @@
       ctx.strokeStyle = COL.river;
       ctx.lineWidth = 2.2 * px;
       ctx.stroke(pathRiver);
-    }
-
-    if (st.layers.standin) {
-      ctx.strokeStyle = COL.standin;
-      ctx.lineWidth = 2.6 * px;
-      ctx.lineCap = 'round';
-      ctx.stroke(pathStandin);
     }
 
     ctx.restore();
@@ -231,8 +215,7 @@
 
   function drawPlaces() {
     const t = st.t;
-    // Settlements that are still connected stay faint: with 387 of them a
-    // full-strength ring each would out-shout the road network behind.
+    // 387 rings at full strength would out-shout the roads behind them.
     for (const p of ISO.places) {
       const x = sx(ISO.projX(p.lon)), y = sy(ISO.projY(p.lat));
       if (x < -12 || y < -12 || x > W + 12 || y > H + 12) continue;
@@ -321,7 +304,7 @@
     label.textContent = nice >= 1000 ? (nice / 1000) + ' km' : nice + ' m';
   }
 
-  /* ---------- interaction -------------------------------------------- */
+  // interaction
 
   function pick(px, py) {
     const wxp = ux(px), wyp = uy(py);
@@ -393,7 +376,7 @@
     render();
   }
 
-  /* ---------- wiring --------------------------------------------------- */
+  // wiring
 
   buildStatic();
   new ResizeObserver(resize).observe(stage);
@@ -409,10 +392,8 @@
 
   ISO.map = { render, fit, resize, flyTo };
 
-  /* Size and frame the map now, not only in a frame callback. A page opened in
-     a background tab is never given a frame, so requestAnimationFrame alone
-     left the canvas at its default 300x150 with nothing drawn until the tab
-     was focused. The second pass catches layout that settles after this one. */
+  // Size synchronously: a background tab gets no frame, so rAF alone leaves
+  // the canvas at 300x150. The second pass catches late layout.
   resize(); fit();
   requestAnimationFrame(() => { resize(); fit(); });
   ISO.onDprChange(resize);

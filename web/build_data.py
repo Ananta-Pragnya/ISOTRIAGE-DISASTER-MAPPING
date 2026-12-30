@@ -1,20 +1,19 @@
-"""Build the browser data bundle for the Isochrone workstation.
+"""Build the browser data bundle.
 
-Reads the SAME inputs the research pipeline reads (chennai_real/graph.npz, features.json,
-rivers.json, triage*.json, research/results/*.json). Adds one new computation that the
-pipeline does not do: a multi-source MAXIMUM-BOTTLENECK Dijkstra run backwards from safe
-ground, which yields for every node
+Reads the pipeline's own inputs and outputs (chennai_real/*, research/results/*)
+and adds one computation of its own: a multi-source maximum-bottleneck Dijkstra
+run backwards from safe ground, giving
 
-    b[v] = max over paths v -> safe ground of ( min edge failure-time on the path )
+    b[v] = max over paths v -> safe ground of ( min edge failure-time on path )
 
-b[v] is the time-to-isolation by definition, so it CROSS-CHECKS the reverse-time union-find
-solver, and its parent pointers reconstruct the LAST ACCESSIBLE ROUTE out of each settlement
-plus the single bottleneck edge whose failure severs it.
+b[v] equals the time-to-isolation, so it serves as an independent check on the
+union-find solver. Its parent pointers also reconstruct each settlement's last
+accessible route and the bottleneck edge whose failure severs it.
 
-Output: web/data/*.js, each assigning one global. Plain <script> files, so the workstation
-opens from the file system with no server and no network.
+Writes web/data/*.js, one global each, as plain <script> files so the viewer
+opens from the file system with no server.
 
-Run:  python web/build_data.py
+    python web/build_data.py
 """
 from __future__ import annotations
 
@@ -64,12 +63,9 @@ def quantise(values: np.ndarray, lo: float, hi: float, bits: int = 16) -> np.nda
     return out.astype(np.uint16 if bits == 16 else np.uint8)
 
 
-# --------------------------------------------------------------------------------------
-# the new computation: maximum-bottleneck tree rooted at safe ground
-# --------------------------------------------------------------------------------------
 
 def bottleneck_tree(n_nodes, eu, ev, tau, safe_mask):
-    """Multi-source max-bottleneck Dijkstra from every safe node, over the undirected graph.
+    """Multi-source max-bottleneck Dijkstra from every safe node.
 
     Returns (b, parent, pedge):
       b[v]      widest-path bottleneck from v to safe ground  == time-to-isolation
@@ -78,7 +74,7 @@ def bottleneck_tree(n_nodes, eu, ev, tau, safe_mask):
       pedge[v]  the edge used to reach parent[v], so the route's failure times are recoverable
     """
     m = len(eu)
-    # CSR adjacency: every undirected edge stored in both directions, grouped by source node
+    # CSR adjacency: each undirected edge stored both ways, grouped by source
     src = np.concatenate([eu, ev])
     dst = np.concatenate([ev, eu])
     eid = np.concatenate([np.arange(m), np.arange(m)])
@@ -95,7 +91,7 @@ def bottleneck_tree(n_nodes, eu, ev, tau, safe_mask):
     pq = []
     for s in np.where(safe_mask)[0].tolist():
         b[s] = float("inf")
-        pq.append((float("-inf"), s))          # negated: heapq is a min-heap
+        pq.append((float("-inf"), s))
     heapq.heapify(pq)
 
     while pq:
@@ -109,7 +105,7 @@ def bottleneck_tree(n_nodes, eu, ev, tau, safe_mask):
             if done[v]:
                 continue
             t = tau_l[eid_s[k]]
-            cand = bu if bu < t else t          # min(bottleneck so far, this edge)
+            cand = bu if bu < t else t
             if cand > b[v]:
                 b[v] = cand
                 parent[v] = u
@@ -130,8 +126,7 @@ def walk_route(start, parent, pedge, tau, limit=4000):
 
 
 def route_length_m(points):
-    """Ground length of a lat/lon polyline, by the equirectangular approximation.
-    Fine over a few kilometres at Chennai's latitude."""
+    """Length of a lat/lon polyline in metres, equirectangular approximation."""
     total = 0.0
     for (a_lat, a_lon), (b_lat, b_lon) in zip(points, points[1:]):
         mid = np.radians((a_lat + b_lat) / 2)
@@ -199,13 +194,13 @@ def main():
     feats = json.load(open(f"{DATA}/features.json", encoding="utf-8"))
     rivers = json.load(open(f"{DATA}/rivers.json", encoding="utf-8"))
 
-    # ---- modelled flood scenario: spill-fill water arrival level, then edge failure times ----
+    # modelled flood scenario: water arrival level, then edge failure times
     print("spill-fill flood model ...")
     adj = adjacency(n, edges)
     river_pts = [p for line in rivers for p in line]
     sources = sorted(set(nearest_nodes(coords, river_pts)) |
                      set(np.where(elev <= COAST_ELEV)[0].tolist()))
-    f = flood_threshold(elev, adj, sources, None)          # terrain-only = the modelled scenario
+    f = flood_threshold(elev, adj, sources)
     tau = np.maximum(f[eu], f[ev])
     tau = np.where(np.isfinite(tau), tau / RISE_RATE, np.inf)
     print(f"  flood sources={len(sources)}  finite-tau edges={int(np.isfinite(tau).sum())}")
@@ -213,17 +208,15 @@ def main():
     safe_mask = elev >= SAFE_ELEV
     print(f"  safe-ground nodes (elev >= {SAFE_ELEV} m): {int(safe_mask.sum())}")
 
-    # ---- the new pass: widest-path tree back to safe ground ----
     print("maximum-bottleneck tree ...")
     b, parent, pedge = bottleneck_tree(n, eu, ev, tau, safe_mask)
 
-    # ---- settlements, from the terrain (modelled) triage run ----
-    triage = json.load(open(f"{DATA}/triage.terrain.json", encoding="utf-8"))
-    observed_run = json.load(open(f"{DATA}/triage.json", encoding="utf-8"))
+    # settlements
+    triage = json.load(open(f"{DATA}/triage.json", encoding="utf-8"))
     places = feats["places"]
     snap = nearest_nodes(coords, [(p["lat"], p["lon"]) for p in places])
-    # triage["all"] is built by iterating features["places"] in order, so align by INDEX.
-    # Name is not a key: Chennai has repeated place names (two "Ram Nagar", etc).
+    # Align by index, not by name: Chennai has duplicate place names (two "Ram Nagar").
+    # triage["all"] is built by iterating features["places"] in order.
     assert len(triage["all"]) == len(places), "triage rows and places are out of step"
     for i, p in enumerate(places):
         assert triage["all"][i]["name"] == p["name"], f"row {i} does not line up with its place"
@@ -237,7 +230,7 @@ def main():
         rec = triage["all"][i]
         bq = b[q]
 
-        # cross-check the widest-path bottleneck against the union-find solver
+        # check the widest-path bottleneck against the union-find solver
         uf = rec.get("base_tti")
         if uf is None:
             matched = not np.isfinite(bq) or bq == 0.0
@@ -297,7 +290,7 @@ def main():
         print(f"    MISMATCH {d['name'][:28]:30s} widest={d['widest']}  union_find={d['union_find']}"
               f"  elev={d['elev']}  status={d['status']}")
 
-    # ---- network arrays ----
+    # network arrays
     print("packing network ...")
     xy = np.empty(n * 2, dtype=np.uint16)
     xy[0::2] = quantise(coords[:, 0], lat_lo, lat_hi)
@@ -310,7 +303,7 @@ def main():
     ei[0::2] = eu
     ei[1::2] = ev
 
-    # tau in centi-hours; 65535 marks "never fails inside any horizon we model"
+    # tau in centi-hours; 65535 means never fails within any modelled horizon
     tau_q = np.where(np.isfinite(tau), np.clip(tau * 100.0, 0, 65534), 65535).astype(np.uint16)
 
     sizes["network.js"] = write_js("network.js", "ISO_NETWORK", {
@@ -333,29 +326,21 @@ def main():
         "crosscheck": {"agree": agree, "total": len(places), "disagree": disagree[:20]},
     })
 
-    # ---- context: everything that is measured, plus the clearly-labelled stand-in raster ----
+    # context: the measured layers
     sizes["context.js"] = write_js("context.js", "ISO_CONTEXT", {
         "hospitals": [{"lat": round(h["lat"], 5), "lon": round(h["lon"], 5)}
                       for h in feats["hospitals"]],
         "shelters": [{"name": s["name"], "lat": round(s["lat"], 5), "lon": round(s["lon"], 5)}
                      for s in feats["shelters"]],
         "rivers": [[[round(a, 5), round(o, 5)] for a, o in line] for line in rivers],
-        "standin_wet": observed_run["observed"].get("road_points", []),
         "timeline": triage["timeline"],
         "config": {k: triage[k] for k in
                    ("rate_m_per_h", "safe_elev_m", "mc_samples", "dem_sigma_m",
                     "rate_range", "horizon_h", "n_nodes", "n_edges", "n_flood_sources",
                     "wards_total", "wards_go", "wards_verify", "wards_no_road_to_safe")},
-        "observed_variant": {
-            "source": observed_run["observed"].get("source"),
-            "nodes_wet": observed_run["observed"].get("nodes_wet"),
-            "node_frac": observed_run["observed"].get("node_frac"),
-            "wards_go": observed_run["wards_go"],
-            "wards_verify": observed_run["wards_verify"],
-        },
     })
 
-    # ---- analysis: baseline + sensitivity, passed through unchanged ----
+    # analysis results, passed through unchanged
     baseline = json.load(open("research/results/baseline.json", encoding="utf-8"))
     sensitivity = json.load(open("research/results/sensitivity.json", encoding="utf-8"))
     keep_cols = ("name", "tti_h", "node_elev", "area_inund_now", "area_inund_horizon",

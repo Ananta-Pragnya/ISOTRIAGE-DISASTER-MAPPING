@@ -1,9 +1,8 @@
-"""Isochrone W5 prototype: time-dependent road graph -> time-to-isolation (TTI).
+"""Time-to-isolation on a road graph whose edges fail at known times.
 
-Reverse-time union-find: instead of deleting edges as they fail and re-running
-reachability each time, we replay the failures backwards, *adding* edges, and
-watch when each settlement first joins a safe component. Cost ~ O(E log E)
-for the sort plus near-linear unions, versus O(F * E log V) for the naive sweep.
+Reference implementation: readable, dict-based, O(E log E). The production
+solver is flood_seg/isolation_fast.py; research/verify_solver.py checks them
+against each other.
 """
 from __future__ import annotations
 
@@ -17,13 +16,13 @@ INF = math.inf
 class Edge:
     u: str
     v: str
-    t_fail: float  # hours after t_obs at which the road becomes impassable (0 = already failed)
+    t_fail: float  # hours until impassable; 0 = already failed
 
 
 class _DSU:
     def __init__(self, nodes):
         self.p = {n: n for n in nodes}
-        self.safe = {n: False for n in nodes}  # does the component contain a safe node?
+        self.safe = {n: False for n in nodes}  # component contains a safe node
 
     def find(self, x):
         while self.p[x] != x:
@@ -39,12 +38,12 @@ class _DSU:
 
 
 def time_to_isolation(nodes, edges, settlements, safe_nodes):
-    """Return {settlement: TTI hours}. 0 = already cut off, inf = never cut off.
+    """{settlement: TTI hours}; 0 = already cut off, inf = never cut off.
 
-    TTI(s) = max over paths s->safe of (min t_fail along the path): the moment
-    the *best* path's weakest road drowns (a widest-path / bottleneck value).
-    Adding edges in descending t_fail, the first edge whose addition joins s
-    to a safe component has t_fail == TTI(s).
+        TTI(s) = max over paths s->safe of (min t_fail along path)
+
+    A maximum-bottleneck value, not a shortest path. Adding edges in descending
+    t_fail, the edge that first joins s to a safe component carries TTI(s).
     """
     dsu = _DSU(nodes)
     for s in safe_nodes:
@@ -69,19 +68,16 @@ def time_to_isolation(nodes, edges, settlements, safe_nodes):
             tti[s] = t
             pending.discard(s)
 
-    for s in pending:  # never reaches a safe node, even with every edge
+    for s in pending:  # unreachable even with every edge present
         tti[s] = 0.0
     return tti
 
 
-URGENCY_TAU_H = 6.0  # hours: mobilisation time scale; TTI == tau halves urgency
+URGENCY_TAU_H = 6.0  # hours; TTI == tau halves urgency
 
 
 def urgency(tti_hours: float) -> float:
-    """Hyperbolic decay 1 / (1 + TTI/tau): 1.0 when already cut off, ->0 as TTI->inf.
-
-    Non-negative, monotonically decreasing, defined at 0 and math.inf.
-    """
+    """1 / (1 + TTI/tau). Monotonically decreasing; 1.0 at TTI 0, 0.0 at inf."""
     if math.isinf(tti_hours):
         return 0.0
     return 1.0 / (1.0 + max(tti_hours, 0.0) / URGENCY_TAU_H)
@@ -93,11 +89,7 @@ def triage_score(pop_exposed, tti_hours, access_difficulty, confidence):
 
 
 def rank_queue(rows, c_star=0.6):
-    """rows: dicts with settlement, pop, tti, access, confidence -> ranked queue.
-
-    Confident rows (confidence >= c_star) are 'go' and ranked by score; the rest
-    are 'verify' (drone / human check) and listed after, still flagged.
-    """
+    """Rank rows by score, 'go' rows (confidence >= c_star) ahead of 'verify'."""
     out = []
     for r in rows:
         score = triage_score(r["pop"], r["tti"], r["access"], r["confidence"])

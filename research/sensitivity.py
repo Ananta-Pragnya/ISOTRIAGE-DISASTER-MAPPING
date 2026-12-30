@@ -1,20 +1,20 @@
-"""Sensitivity of the TTI ranking to the model's hand-set assumptions.
+"""How far the TTI ranking moves when the hand-set parameters change.
 
-Varies the parameters that are *chosen*, not measured, and reports how much the ranking moves:
-  - safe_elev   : what counts as "safe high ground" (10..14 m)
-  - regional DEM bias : a single uniform vertical shift of the whole DEM (shared/systematic error)
-  - rate        : vertical rise rate (included only to DEMONSTRATE rank-invariance)
-  - DEM error (independent MC) : per-node Gaussian noise -> top-k inclusion frequency + rank spread
+Varies the chosen parameters, not the measured ones:
 
-Outputs
-  research/results/sensitivity.json
-  research/results/fig_rank_stability.png   (rank interval per place across the DEM-error ensemble)
+    safe_elev      what counts as safe high ground, 10 to 14 m
+    DEM bias       one uniform vertical shift of the whole DEM, systematic
+    rate           vertical rise rate, included to demonstrate rank invariance
+    DEM error      per-node Gaussian noise, giving top-k inclusion frequency
+                   and rank spread
 
-Important: top-k INCLUSION FREQUENCY across scenarios is a stability diagnostic, NOT a calibrated
-probability of isolation. It says "how often this place is near the top under plausible parameter
-choices", nothing about real-world likelihood.
+Top-k inclusion frequency is a stability diagnostic, not a calibrated
+probability: it reports how often a place lands near the top under plausible
+parameter choices, and says nothing about real-world likelihood.
 
-Run:  python research/sensitivity.py
+    python research/sensitivity.py
+
+Writes research/results/sensitivity.json and fig_rank_stability.png.
 """
 from __future__ import annotations
 import json, math, os, sys, time
@@ -22,7 +22,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from flood_seg import chennai_pipeline as P
-from research.baseline import spearman, rankdata, topk_jaccard  # reuse hand-rolled stats
+from research.baseline import spearman, rankdata, topk_jaccard
 
 RESULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 TAU = 6.0
@@ -57,7 +57,7 @@ def run(k=20, mc=25, seed=0):
 
     out = {"k": k, "mc": mc, "seed": seed}
 
-    # ---- safe_elev sweep (deterministic) ----
+    # safe_elev sweep (deterministic)
     safe_sweep = []
     track = ["Nandanam", "Jafferkhanpet", "Velachery", "Saidapet", "Kotturpuram"]
     name_to_i = {qname[i]: i for i in range(len(qname))}
@@ -74,7 +74,7 @@ def run(k=20, mc=25, seed=0):
         safe_sweep.append(rec)
     out["safe_elev_sweep"] = safe_sweep
 
-    # ---- regional (systematic) DEM bias: one uniform vertical shift ----
+    # regional (systematic) DEM bias: one uniform vertical shift
     reg = []
     for b in [-1.0, -0.5, 0.0, 0.5, 1.0]:
         u, tti = solve_urg(c.elev0 + b, 0.5, 12.0)
@@ -83,7 +83,7 @@ def run(k=20, mc=25, seed=0):
                     "n_isolated_within_48h": int(sum(1 for q in query if math.isfinite(tti[q]) and tti[q] <= 48))})
     out["regional_bias_sweep"] = reg
 
-    # ---- rate: demonstrate rank-invariance ----
+    # rate: demonstrate rank-invariance
     rate_checks = []
     for r in [0.3, 0.5, 0.8]:
         u, _ = solve_urg(c.elev0, r, 12.0)
@@ -91,7 +91,7 @@ def run(k=20, mc=25, seed=0):
     out["rate_invariance"] = {"note": "deterministic ranking is invariant to rate (pure time rescale)",
                               "checks": rate_checks}
 
-    # ---- independent DEM-error ensemble -> top-k inclusion frequency + rank spread ----
+    # independent DEM-error ensemble -> top-k inclusion frequency + rank spread
     rng = np.random.default_rng(seed)
     ranks = np.zeros((mc, len(query)))
     intop = np.zeros(len(query))
@@ -124,7 +124,7 @@ def run(k=20, mc=25, seed=0):
     json.dump(out, open(os.path.join(RESULTS, "sensitivity.json"), "w"), indent=1)
     _fig_rank_stability(qname, base_urg, rank_med, rank_p10, rank_p90, k)
 
-    # ---- console ----
+    # console
     print("=" * 72)
     print("SENSITIVITY  (base: safe_elev=12, rate=0.5; k=%d, DEM-error draws=%d)" % (k, mc))
     print("=" * 72)
@@ -150,7 +150,7 @@ def run(k=20, mc=25, seed=0):
 def _fig_rank_stability(qname, base_urg, rank_med, rank_p10, rank_p90, k):
     import matplotlib; matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    order = np.argsort(rank_med)[: 2 * k]           # the ~top-40 by median rank
+    order = np.argsort(rank_med)[: 2 * k]           # top 2k by median rank
     y = np.arange(len(order))
     fig, ax = plt.subplots(figsize=(7, 9))
     for yi, i in zip(y, order):

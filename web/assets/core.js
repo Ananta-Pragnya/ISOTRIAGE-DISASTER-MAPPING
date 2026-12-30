@@ -1,10 +1,10 @@
-/* Isochrone workstation — shared state, decoding, projection, formatting.
+/* Isochrone workstation: shared state, decoding, projection, formatting.
    No build step, no dependencies. Loaded before every other module. */
 
 const ISO = (() => {
   'use strict';
 
-  /* ---------- typed-array decoding -------------------------------- */
+  // typed-array decoding
 
   function decode(b64, Type) {
     const bin = atob(b64);
@@ -13,7 +13,7 @@ const ISO = (() => {
     return new Type(bytes.buffer);
   }
 
-  /* ---------- network ---------------------------------------------- */
+  // network
 
   const N = window.ISO_NETWORK;
   const S = window.ISO_SETTLEMENTS;
@@ -40,25 +40,22 @@ const ISO = (() => {
 
   const NEVER = 65535;
 
-  /* Decode a quantised node index back to geographic degrees. */
+  // Quantised node index back to degrees.
   const lat = i => LAT0 + (net.xy[i * 2] / Q) * (LAT1 - LAT0);
   const lon = i => LON0 + (net.xy[i * 2 + 1] / Q) * (LON1 - LON0);
   const elevM = i => net.elevLo + (net.elev[i] / 255) * (net.elevHi - net.elevLo);
 
-  /* ---------- Web Mercator ----------------------------------------- */
+  // Web Mercator
 
   const D2R = Math.PI / 180;
   const mercY = latDeg => Math.log(Math.tan(Math.PI / 4 + (latDeg * D2R) / 2));
 
-  /* Project every node once into a normalised world box where the data
-     fills [0,1] on its longer axis, y growing downward (screen sense). */
+  // World box: data fills [0,1] on its longer axis, y growing downward.
   const wx = new Float32Array(net.n);
   const wy = new Float32Array(net.n);
   const WORLD = (() => {
-    // Both axes must be in the SAME unit. Web Mercator puts x in radians of
-    // longitude and y in ln(tan(pi/4 + phi/2)); mixing degrees into x would
-    // stretch the map by 180/pi. y is also flipped here, once, because
-    // Mercator grows northward while screen coordinates grow downward.
+    // Both axes in radians: x is longitude, y is ln(tan(pi/4 + phi/2)).
+    // Degrees in x would stretch the map by 180/pi. y is flipped once here.
     const x0 = LON0 * D2R;
     const yN = mercY(LAT1);
     const spanX = (LON1 - LON0) * D2R;
@@ -71,7 +68,7 @@ const ISO = (() => {
     return { x0, yN, s, w: spanX * s, h: spanY * s };
   })();
 
-  /* Project arbitrary degrees into the same world box. */
+  // Project arbitrary degrees into the same box.
   const projX = lonDeg => (lonDeg * D2R - WORLD.x0) * WORLD.s;
   const projY = latDeg => (WORLD.yN - mercY(latDeg)) * WORLD.s;
   const unprojLon = x => (x / WORLD.s + WORLD.x0) / D2R;
@@ -83,7 +80,7 @@ const ISO = (() => {
   const MID_LAT = (LAT0 + LAT1) / 2;
   const metresPerWorld = (6378137 * Math.cos(MID_LAT * D2R)) / WORLD.s;
 
-  /* ---------- settlements ------------------------------------------ */
+  // settlements
 
   const places = S.places.map((p, i) => Object.assign({ i }, p));
   const routes = S.routes.map(r => decode(r, Uint16Array));
@@ -100,7 +97,7 @@ const ISO = (() => {
     return out;
   }
 
-  /* ---------- state + tiny pub/sub --------------------------------- */
+  // state + tiny pub/sub
 
   const state = {
     view: 'map',
@@ -112,7 +109,7 @@ const ISO = (() => {
     query: '',
     layers: {
       terrain: false, safe: true, roads: true, rivers: true,
-      places: true, route: true, care: false, standin: false,
+      places: true, route: true, care: false,
     },
   };
 
@@ -120,7 +117,7 @@ const ISO = (() => {
   function on(evt, fn) { (subs[evt] || (subs[evt] = [])).push(fn); }
   function emit(evt, arg) { (subs[evt] || []).forEach(fn => fn(arg)); }
 
-  /* ---------- formatting -------------------------------------------- */
+  // formatting
 
   const nf = new Intl.NumberFormat('en-GB');
   const fmtInt = v => (v == null ? '—' : nf.format(Math.round(v)));
@@ -141,12 +138,10 @@ const ISO = (() => {
       .forEach(el => { el.textContent = value; });
   }
 
-  /* ---------- derived helpers --------------------------------------- */
+  // derived helpers
 
-  /* Isolated by hour t. This must use the SAME quantity the pipeline's timeline
-     counts -- the Monte-Carlo median TTI, for places with a defined route to
-     safe ground -- or the map and the hour counter would disagree. The single
-     deterministic solve is a different number and is shown separately. */
+  // Monte Carlo median TTI, matching what the pipeline timeline counts. The
+  // deterministic solve is a different number and is reported separately.
   function isCut(p, t) {
     return p.tti != null && p.tti <= t && p.status === 'ok';
   }
@@ -156,12 +151,8 @@ const ISO = (() => {
     return C.timeline[Math.min(t, C.timeline.length) - 1];
   }
 
-  /* Call fn whenever devicePixelRatio changes: moving the window to a monitor
-     of a different density, or zooming the page. A ResizeObserver does not
-     catch this, because the element's CSS box never changes size -- only the
-     number of device pixels behind it does, so a canvas built for the old
-     ratio goes soft until it is rebuilt. The media query matches only the
-     current ratio, so it is re-armed after each change. */
+  // ResizeObserver misses a dpr change: the CSS box is unchanged, only the
+  // device pixels behind it. The query matches one ratio, so it re-arms.
   function onDprChange(fn) {
     matchMedia(`(resolution: ${devicePixelRatio}dppx)`)
       .addEventListener('change', () => { fn(); onDprChange(fn); }, { once: true });

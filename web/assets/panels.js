@@ -1,4 +1,4 @@
-/* Isochrone workstation — settlement table and detail card.
+/* Isochrone workstation: settlement table and detail card.
    The table is the accessible equivalent of the map: same data, as text. */
 
 (() => {
@@ -12,7 +12,7 @@
   const esc = s => String(s).replace(/[&<>"]/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  /* ---------- table -------------------------------------------------- */
+  // table
 
   function visible() {
     const needle = st.query.trim().toLowerCase();
@@ -28,7 +28,7 @@
     list.sort((a, b) => {
       if (key === 'name') return a.name.localeCompare(b.name) * (dir === -1 ? 1 : -1);
       const av = a[key], bv = b[key];
-      // nulls last whichever way we are sorting
+      // nulls last in either direction
       if (av == null && bv == null) return 0;
       if (av == null) return 1;
       if (bv == null) return -1;
@@ -80,7 +80,7 @@
 
   q.addEventListener('input', () => { st.query = q.value; renderTable(); });
 
-  /* ---------- detail card --------------------------------------------- */
+  // detail card
 
   function renderDetail(i) {
     if (i == null) return;
@@ -147,7 +147,7 @@
       ${bneck}`;
   }
 
-  /* ---------- wiring ---------------------------------------------------- */
+  // wiring
 
   ISO.on('select', i => { renderDetail(i); renderTable(); });
   ISO.on('time', () => { renderTable(); if (st.selected != null) renderDetail(st.selected); });

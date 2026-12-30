@@ -1,12 +1,11 @@
-"""Fetch REAL Chennai geography with NO login (OSM + AWS open elevation).
+"""Fetch Chennai road geometry and elevation. No login, no API key.
 
-Sources:
-  - OpenStreetMap via a public Overpass mirror: roads, hospitals, shelters, rivers, neighbourhoods.
-  - AWS 'elevation-tiles-prod' open terrain tiles: a DEM, mosaicked + sampled onto graph nodes.
-Outputs to chennai_real/: graph.gpkg-free (plain JSON + npz), dem.tif, places.json, safe.json, rivers.json.
+    OpenStreetMap, via a public Overpass mirror: roads, hospitals, shelters,
+    waterways, neighbourhood points.
+    AWS elevation-tiles-prod open terrain tiles: a DEM, mosaicked and sampled
+    onto the graph nodes.
 
-This is what makes the isolation engine (W5) run on real streets with real topography, independent of
-the Earth Engine SAR step (which only replaces the *flood input*, and needs the user's Google login).
+Writes chennai_real/ as plain JSON plus one npz.
 """
 from __future__ import annotations
 import json, math, os, time
@@ -103,7 +102,7 @@ def fetch_rivers():
     return lines
 
 
-# ---------- DEM from AWS open terrain tiles ----------
+# DEM
 def _deg2tile(lat, lon, z):
     nn = 2**z
     x = (lon + 180)/360*nn
@@ -136,7 +135,7 @@ def fetch_dem(z=13):
                 if not ok: continue
             paths.append(tp)
     dss = [rasterio.open(p) for p in paths]
-    mosaic, transform = merge(dss, nodata=-32768)  # tile nodata -3.4e38 breaks float32 merge
+    mosaic, transform = merge(dss, nodata=-32768)  # tile nodata -3.4e38 overflows float32
     prof = dss[0].profile; [d.close() for d in dss]
     prof.update(height=mosaic.shape[1], width=mosaic.shape[2], transform=transform, count=1, driver="GTiff", nodata=-32768)
     path = f"{OUT}/dem.tif"
@@ -168,7 +167,7 @@ def build(out=OUT):
     hosp, shel, places = fetch_points()
     rivers = fetch_rivers()
     dem_path = fetch_dem()
-    # compress node set to those used by ways; reindex 0..N-1
+    # keep only nodes used by ways, reindex 0..N-1
     used = {}
     edges = []
     for way in ways:

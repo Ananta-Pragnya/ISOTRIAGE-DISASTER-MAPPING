@@ -1,18 +1,13 @@
-"""Plain-language sanity checks: 'are we right, and does it answer the right question?'
+"""Sanity checks on the solver and on the study's two load-bearing properties.
 
-Three checks, each printed in words:
+    1  widest_path_reference.py agrees with isolation_engine on 300 random
+       graphs.
+    2a The ranking is independent of the rise rate, which only rescales time.
+    2b A flood-extent snapshot predicts eventual isolation better the later it
+       is taken, so an early snapshot is weak and the connectivity view carries
+       the early signal.
 
-  CHECK 1  The teaching solver you completed (widest_path_exercise.py) gives the SAME answers
-           as the verified engine on 300 random graphs. (This is the "300-graph" check the old
-           notes claimed but never actually had in code.)
-
-  CHECK 2  The study rests on two properties. We re-assert them so they can't silently break:
-           (a) the ranking does NOT depend on the rise rate (rate only rescales time);
-           (b) a flood-extent snapshot predicts eventual isolation BETTER the later you take it
-               (AUC goes up with decision time) -- which is exactly why an early snapshot is
-               weak and a connectivity view helps early. This is the "right question" check.
-
-Run:  python research/sanity_checks.py
+    python research/sanity_checks.py
 """
 from __future__ import annotations
 import math, os, random, sys
@@ -20,7 +15,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import isolation_engine as ENGINE
-import widest_path_exercise as EXERCISE
+import widest_path_reference as REFERENCE
 from flood_seg import chennai_pipeline as P
 from research.baseline import auc_mann_whitney
 
@@ -36,10 +31,10 @@ def check1_exercise_matches_engine(n_graphs=300, seed=0):
                  for a in range(n) for b in range(a + 1, n) if rng.random() < 0.45]
         safe = {nodes[0]}
         settlements = nodes[1:]
-        # trusted engine (uses Edge objects)
+        # reference engine, Edge objects
         eng = ENGINE.time_to_isolation(nodes, [ENGINE.Edge(u, v, t) for u, v, t in edges], settlements, safe)
-        # the completed teaching solver (uses plain tuples)
-        exo = EXERCISE.time_to_isolation(nodes, edges, settlements, safe)
+        # tuple implementation
+        exo = REFERENCE.time_to_isolation(nodes, edges, settlements, safe)
         for s in settlements:
             a, b = eng[s], exo[s]
             ok = (a == b) or (math.isinf(a) and math.isinf(b))
@@ -84,19 +79,19 @@ def check2b_extent_improves_with_time():
 
 
 if __name__ == "__main__":
-    print("CHECK 1: teaching solver vs verified engine on 300 random graphs ...")
+    print("[1] widest_path_reference vs isolation_engine, 300 random graphs ...")
     n = check1_exercise_matches_engine(300)
-    print(f"   PASS -- identical on all {n} graphs. The solver you completed is correct.\n")
+    print(f"   PASS: identical on all {n} graphs.\n")
 
-    print("CHECK 2a: ranking is the same at rate 0.3 and 0.8 m/h ...")
+    print("[2a] ranking at rate 0.3 vs 0.8 m/h ...")
     same = check2a_rate_invariance()
-    print(f"   {'PASS' if same else 'FAIL'} -- rate only rescales time, it never reorders the queue.\n")
+    print(f"   {'PASS' if same else 'FAIL'}: rate only rescales time, it never reorders the queue.\n")
 
-    print("CHECK 2b: does a flood map predict isolation better the later it is taken?")
+    print("[2b] flood-extent skill against decision time ...")
     aucs = check2b_extent_improves_with_time()
     rising = all(aucs[i] <= aucs[i + 1] + 1e-9 for i in range(len(aucs) - 1))
     print(f"   AUC at t_d = 3/6/12/24h: {aucs}")
-    print(f"   {'PASS' if rising else 'FAIL'} -- extent is weak early, strong late; the connectivity")
-    print("          view is what carries the early-warning signal. (The right question.)\n")
+    print(f"   {'PASS' if rising else 'FAIL'}: extent is weak early, strong late; the connectivity")
+    print("          view carries the early signal.\n")
 
     print("ALL SANITY CHECKS DONE.")

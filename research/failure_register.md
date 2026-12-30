@@ -6,7 +6,7 @@ This is a deliverable in its own right: for an admissions defence, being able to
 is worth more than any accuracy number.*
 
 Evidence sources: `research/results/baseline.json`, `research/results/sensitivity.json`,
-`chennai_real/triage.terrain.json`, and the inspection scripts logged in the research report.
+`chennai_real/triage.json`, and the inspection scripts logged in the research report.
 
 | # | case | assumption that fails | observed consequence | evidence (concrete) | response / mitigation |
 |---|---|---|---|---|---|
@@ -21,7 +21,7 @@ Evidence sources: `research/results/baseline.json`, `research/results/sensitivit
 | F9 | **Monotone flooding** | roads only fail, never reopen | reverse-time union-find cannot represent drainage/pumping/tidal recession; a place that would regain access is still counted isolated | algorithm assumption in `isolation_engine.time_to_isolation` (edges added once, never removed) | valid for the rising-limb (first hours), which is the triage-relevant window; state the assumption and restrict claims to the rising phase |
 | F10 | **One-way streets treated two-way** | the road graph is undirected | 22,727 / 139,479 edges (16 %) are `oneway=yes` but added in both directions → connectivity (and TTI) is optimistic for directed reality | `edge_oneway` is stored in `graph.npz` but ignored by `chennai_pipeline.adjacency` | note the optimistic bias; a directed reverse-time reachability (not DSU) would be needed to honour it — out of current scope |
 | F11 | **NaN / nodata elevation → source** | every node has a valid elevation | 145 nodes have NaN elevation → `nan_to_num(…,0.0)` → elevation 0 → counted as a flood source and never safe | `chennai_pipeline.build_static` (`elev0 = nan_to_num(elev, nan=0.0)`); 457 nodes also read < 0 m | mask NaN/implausible elevations out of the source set rather than zeroing them |
-| F12 | **Stand-in "observed" flood presented as observed** | `observed_flood.tif` is real SAR | the shipped "observed" raster is the U-Net run on a DEM-painted synthetic SAR (`make_demo_sar`: flood where `elev<2.5 m`), so it is circular with the terrain scenario | adding it barely changes the result (176/69 either way; `Puzhuthivakkam` 7.6→0.0 h) — see research report §scenario | keep it clearly labelled STAND-IN; headline runs should default to `observed=None` until real SAR is wired |
+| F12 | **Stand-in "observed" flood presented as observed** | `observed_flood.tif` is real SAR | the shipped "observed" raster is the U-Net run on a DEM-painted synthetic SAR (`make_demo_sar`: flood where `elev<2.5 m`), so it is circular with the terrain scenario | adding it barely changes the result (176/69 either way; `Puzhuthivakkam` 7.6→0.0 h) — see research report §scenario | **resolved**: the stand-in raster and the whole observed branch were removed from the pipeline; no raster ships, and the viewer states that none was available |
 
 ## Cross-cutting note
 

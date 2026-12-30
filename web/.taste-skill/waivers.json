@@ -1,27 +1,17 @@
 [
- {
-  "check": "container",
-  "target": "page",
-  "reason": "a full-viewport analysis workstation has no centred page container; the brief asks for an expansive map, which a 64-120px page margin would shrink"
- },
- {
-  "check": "container-edges",
-  "target": "div#stage",
-  "reason": "the map stage is a grid pane between a rail and a panel, not a section on a page container; GIS software fills the viewport"
- },
- {
-  "check": "overlap-text",
-  "target": "PEOPLE CUT OFF",
-  "reason": "measured against table row 18, which is clipped inside the panel's overflow:auto scroller; panel ends at 2494px and the timeline starts at 2494px, so nothing overlaps on screen"
- },
- {
-  "check": "copy-actions",
-  "target": "button#zoom-fit",
-  "reason": "zoom in, zoom out and fit are map viewport controls, not hero calls to action; an interactive map cannot drop them"
- },
- {
-  "check": "fold-action",
-  "target": "button#zoom-in",
-  "reason": "the page has no hero; at 390 the map and its controls sit below the stacked layer rail by design"
- }
+  {
+    "check": "container",
+    "target": "page",
+    "reason": "a full-viewport analysis workstation has no centred page container; the brief asks for an expansive map, which a 64-120px page margin would shrink"
+  },
+  {
+    "check": "fold-action",
+    "target": "button.seg",
+    "reason": "web/ is an analysis workstation, not a marketing page: .seg are table filters for the settlement list, not a hero call to action. The page has no hero and no transaction."
+  },
+  {
+    "check": "copy-actions",
+    "target": "button.seg",
+    "reason": "the four segments are mutually exclusive filters over 387 rows (All/Go/Verify/Cut), a single control read as four buttons; a workstation filter is not a hero action."
+  }
 ]

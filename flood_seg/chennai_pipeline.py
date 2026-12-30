@@ -1,10 +1,12 @@
-"""W4+W5+W6+W9 end-to-end on the REAL Chennai graph (no Earth Engine).
+"""Time-to-isolation for Chennai settlements under a rising-water scenario.
 
-W4 exposure: real OSM roads + population + hospitals/shelters + AWS-DEM elevation.
-W5 isolation: min-max flood-arrival level per node -> edge drown times -> time-to-isolation.
-W6 uncertainty: Monte-Carlo over DEM error (+/- sigma) and rise-rate -> per-ward TTI interval,
-   probability-of-isolation, calibrated confidence, and 'go' vs 'verify' routing.
-W9 forecast: forward-time inundation + isolation timeline (the map scrubs forward in hours).
+Road network, settlement/hospital/shelter points and elevation are measured
+(OpenStreetMap, AWS terrain tiles). The flood is a modelled scenario, not an
+observation of December 2015.
+
+flood_threshold -> solve -> Monte Carlo -> timeline.
+
+"confidence" here is Monte Carlo agreement, not a calibrated probability.
 """
 from __future__ import annotations
 import collections, heapq, json, os, sys
@@ -38,19 +40,14 @@ def nearest_nodes(coords, pts):
     return out
 
 
-def flood_threshold(elev, adj, source_nodes, observed_wet=None):
-    """Min-max water-arrival level per node (Dijkstra on max elevation from sources).
-    observed_wet nodes are seeded at level 0 (flooded NOW, from SAR), regardless of elevation."""
+def flood_threshold(elev, adj, source_nodes):
+    """Min-max water-arrival level per node (Dijkstra on max elevation from sources)."""
     f = np.full(len(elev), INF)
     pq = []
     for s in source_nodes:
         lvl = max(float(elev[s]), 0.0)
         if lvl < f[s]:
             f[s] = lvl; heapq.heappush(pq, (lvl, s))
-    if observed_wet is not None:
-        for s in observed_wet:
-            if 0.0 < f[s]:
-                f[s] = 0.0; heapq.heappush(pq, (0.0, s))
     while pq:
         lvl, u = heapq.heappop(pq)
         if lvl > f[u]:
@@ -81,9 +78,9 @@ def build_static():
     return c
 
 
-def solve(c, elev, rate, safe_elev, observed_wet=None):
+def solve(c, elev, rate, safe_elev):
     """Return (tti per query node dict, flood-threshold f)."""
-    f = flood_threshold(elev, c.adj, c.sources, observed_wet)
+    f = flood_threshold(elev, c.adj, c.sources)
     et = np.maximum(f[c.eu], f[c.ev])
     et = np.where(np.isfinite(et), et / rate, INF)
     safe_mask = elev >= safe_elev
@@ -96,33 +93,21 @@ def access(elevn, safe_elev):
 
 
 def run(rate=RISE_RATE, safe_elev=SAFE_ELEV, mc=30, dem_sigma=1.5,
-        rate_lo=0.3, rate_hi=0.8, horizon=48, seed=0, observed=None):
+        rate_lo=0.3, rate_hi=0.8, horizon=48, seed=0):
     c = build_static()
-    obs_wet = None; obs_info = {"enabled": False}
-    if observed:
-        from flood_seg.observed import sample_observed
-        import os as _os
-        op, om, osig = sample_observed(observed, c.coords.tolist())
-        obs_wet = np.where(om)[0]
-        step = max(1, len(obs_wet) // 4000)
-        obs_info = {"enabled": True, "source": _os.path.basename(observed),
-                    "nodes_wet": int(om.sum()), "node_frac": round(float(om.mean()), 3),
-                    "road_points": [[round(float(c.coords[i, 0]), 5), round(float(c.coords[i, 1]), 5)]
-                                    for i in obs_wet[::step]]}
-        c.obs_mask_place = om[c.snap]
-    base_tti, f0 = solve(c, c.elev0, rate, safe_elev, obs_wet)   # headline deterministic solve
+    base_tti, f0 = solve(c, c.elev0, rate, safe_elev)
 
-    # W6 Monte-Carlo: perturb elevation (DEM error) and rise-rate
+    # resample DEM error and rise rate
     rng = np.random.default_rng(seed)
     samples = {q: [] for q in c.query}
     for k in range(mc):
         e = c.elev0 + rng.normal(0, dem_sigma, c.n).astype(np.float32)
         r = float(rng.uniform(rate_lo, rate_hi))
-        tti_k, _ = solve(c, e, r, safe_elev, obs_wet)
+        tti_k, _ = solve(c, e, r, safe_elev)
         for q in c.query:
             samples[q].append(tti_k[q])
 
-    # reachability: with all edges present, can the ward ever reach safe ground?
+    # settlements with no path to safe ground even with every edge present
     sink = c.n
     seen = set([sink]); dq = collections.deque([sink])
     alladj = collections.defaultdict(list)
@@ -145,7 +130,7 @@ def run(rate=RISE_RATE, safe_elev=SAFE_ELEV, mc=30, dem_sigma=1.5,
         connected = q in seen
         arr = np.array(samples[q], float)
         in_win = arr <= horizon
-        p_iso = float(in_win.mean())                       # prob isolated within forecast window
+        p_iso = float(in_win.mean())                       # isolated within the forecast window
         fin = arr[np.isfinite(arr) & in_win]
         med = float(np.median(fin)) if fin.size else None
         p10 = float(np.percentile(fin, 10)) if fin.size else None
@@ -158,7 +143,6 @@ def run(rate=RISE_RATE, safe_elev=SAFE_ELEV, mc=30, dem_sigma=1.5,
                "tti_p90": (round(p90, 1) if p90 is not None else None),
                "p_isolated": round(p_iso, 2), "confidence": conf,
                "base_tti": (round(float(base_tti[q]), 1) if np.isfinite(base_tti[q]) else None),
-               "observed_wet": bool(obs_info["enabled"] and c.obs_mask_place[i]),
                "status": "no_road_to_safe" if not connected else "ok"}
         if not connected or med is None or p_iso < 0.5:
             row["score"] = 0.0
@@ -171,7 +155,6 @@ def run(rate=RISE_RATE, safe_elev=SAFE_ELEV, mc=30, dem_sigma=1.5,
     go = sorted([r for r in rows if r["action"] == "go"], key=lambda r: -r["score"])
     verify = sorted([r for r in rows if r["action"] == "verify"], key=lambda r: -r["score"])
 
-    # W9 forecast timeline (derived from base solve): wards isolated + people + flooded area by hour
     timeline = []
     base_med = {r["name"]: r["tti_h"] for r in rows}
     for h in range(1, horizon + 1):
@@ -185,7 +168,6 @@ def run(rate=RISE_RATE, safe_elev=SAFE_ELEV, mc=30, dem_sigma=1.5,
            "n_nodes": c.n, "n_edges": len(c.edges), "n_flood_sources": len(c.sources),
            "wards_total": len(rows), "wards_go": len(go), "wards_verify": len(verify),
            "wards_no_road_to_safe": sum(r["status"] == "no_road_to_safe" for r in rows),
-           "observed": obs_info,
            "ranked": go, "verify_queue": verify, "all": rows, "timeline": timeline,
            "hospitals": c.feats["hospitals"], "shelters": c.feats["shelters"]}
     json.dump(out, open(f"{DATA}/triage.json", "w"), indent=1)
@@ -193,9 +175,6 @@ def run(rate=RISE_RATE, safe_elev=SAFE_ELEV, mc=30, dem_sigma=1.5,
     print(f"nodes={c.n} edges={len(c.edges)} MC={mc} (DEM±{dem_sigma}m, rate {rate_lo}-{rate_hi} m/h)")
     print(f"wards: {len(rows)} total | {len(go)} GO (confident) | {len(verify)} VERIFY (uncertain) | "
           f"{out['wards_no_road_to_safe']} no road to safe")
-    if obs_info["enabled"]:
-        print(f"OBSERVED flood seeded from {obs_info['source']}: {obs_info['nodes_wet']} wet road nodes "
-              f"({obs_info['node_frac']*100:.0f}%) -> wards flooded now have TTI 0")
     print("\nTOP 12 GO (median TTI [p10-p90], confidence):")
     print(f"  {'#':<3}{'ward':<24}{'TTI':>6}{'[p10-p90]':>14}{'conf':>6}{'pop':>8}{'score':>10}")
     for i, r in enumerate(go[:12], 1):

@@ -1,7 +1,7 @@
-"""Fast integer time-to-isolation for the full city graph (used by Monte-Carlo in W6).
+"""Time-to-isolation on the full city graph.
 
-Same reverse-time union-find as isolation_engine.time_to_isolation, but on int arrays with a
-super-sink, so it can be called dozens of times without building 140k namedtuple edges each time.
+Reverse-time union-find over numpy arrays with a super-sink, for repeated calls
+inside the Monte Carlo loop. Equivalent to isolation_engine.time_to_isolation.
 """
 import numpy as np
 
@@ -9,9 +9,11 @@ INF = np.inf
 
 
 def tti_fast(n_nodes, eu, ev, et, safe_mask, query_nodes):
-    """eu,ev,et: int/float arrays per edge. safe_mask: bool[n]. Returns tti array for query_nodes.
-    TTI = water level (hours*rate already folded into et) at which the ward loses all paths to safe ground.
-    0.0 = isolated/disconnected from the start; inf = never isolated."""
+    """TTI per query node, as {node: hours}.
+
+    eu, ev, et: per-edge endpoint and failure-time arrays. safe_mask: bool[n_nodes].
+    0.0 = isolated from the start, inf = never isolated.
+    """
     SINK = n_nodes
     parent = np.arange(n_nodes + 1)
 
@@ -28,14 +30,13 @@ def tti_fast(n_nodes, eu, ev, et, safe_mask, query_nodes):
         if ra != rb:
             parent[ra] = rb
 
-    # wire safe nodes to the sink first (they are permanent connections)
     for s in np.where(safe_mask)[0]:
         union(int(s), SINK)
 
-    order = np.argsort(-et, kind="stable")           # add latest-failing edges first
+    order = np.argsort(-et, kind="stable")   # latest-failing edges first
     q = {int(x) for x in query_nodes}
-    tti = {x: 0.0 for x in q}                         # default: isolated from the start
-    for x in list(q):                                 # a ward on safe ground is never isolated
+    tti = {x: 0.0 for x in q}
+    for x in list(q):
         if find(x) == find(SINK):
             tti[x] = INF; q.discard(x)
 
@@ -55,7 +56,6 @@ def tti_fast(n_nodes, eu, ev, et, safe_mask, query_nodes):
 
 
 if __name__ == "__main__":
-    # parity check vs the reference engine on random graphs
     import itertools, random
     import isolation_engine as IE
     random.seed(0)

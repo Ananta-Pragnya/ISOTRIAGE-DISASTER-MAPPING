@@ -151,8 +151,8 @@ AI-assisted engineering. That is a constraint, not a footnote: the student owns 
 findings* (the reframe, the proof, the baseline design and its honest interpretation, the failure
 modes), demonstrated by being able to derive the max-min/union-find result at a whiteboard and to
 explain every limitation above. The one algorithmic step deliberately left for the student to
-implement personally is the union-find merge in `widest_path_exercise.py` (see
-[`learning_guide.md`](learning_guide.md)); AI-written code is not represented as evidence of the
+implement personally is the union-find merge in `widest_path_reference.py` (see
+the main [README](../README.md)); AI-written code is not represented as evidence of the
 student's understanding.
 
 ## 10. The three next actions, ranked by research value

@@ -1,18 +1,26 @@
-"""One command to reproduce the whole Chennai pipeline end-to-end (no login needed).
+"""Reproduce the whole study from scratch. No login, no API key, no GPU.
 
-If chennai_real/observed_flood.tif exists (produced by flood_seg.observed from Sentinel-1 SAR via the
-trained U-Net), it is used as the t=0 flood; otherwise the pipeline runs on the terrain scenario alone.
+    python run_all.py
+
+Fetches the Chennai road graph if it is missing (OSM + AWS DEM), solves
+time-to-isolation, then writes the web viewer's data files.
 """
-import os, sys
+import os
+import sys
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from flood_seg import chennai_real, chennai_pipeline, build_dashboard
+
+from flood_seg import chennai_pipeline, chennai_real
 
 if __name__ == "__main__":
     if not os.path.exists("chennai_real/graph.npz"):
-        print("== fetching real Chennai data (OSM + AWS DEM, no login) =="); chennai_real.build()
-    obs = "chennai_real/observed_flood.tif"
-    obs = obs if os.path.exists(obs) else None
-    print(f"== running triage (W4/W5/W6/W9){' with OBSERVED SAR flood' if obs else ' — terrain scenario'} ==")
-    chennai_pipeline.run(observed=obs)
-    print("== building dashboard (W7) =="); build_dashboard.build()
-    print("\nDONE -> open chennai_triage_dashboard.html")
+        print("== fetching Chennai roads and elevation (OSM + AWS DEM) ==")
+        chennai_real.build()
+
+    print("== solving time-to-isolation ==")
+    chennai_pipeline.run()
+
+    print("== building web data ==")
+    os.system(f'"{sys.executable}" web/build_data.py')
+
+    print("\nDONE -> open web/index.html")

@@ -8,8 +8,8 @@
 <title>Isochrone: temporal road-network connectivity in Chennai</title>
 <meta name="description" content="A research workstation for time-to-isolation on the Chennai road network: a terrain spill-fill flood scenario, a widest-path isolation solver over 122,140 nodes, and the uncertainty around both.">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0A0E13">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230A0E13'/%3E%3Cpath d='M3 11h10M8 3v8' stroke='%2335C2DE' stroke-width='1.5'/%3E%3Ccircle cx='8' cy='3' r='2' fill='%23C45A50'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#0B0C0A">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230B0C0A'/%3E%3Cpath d='M3 11h10M8 3v8' stroke='%234FC3D9' stroke-width='1.5'/%3E%3Ccircle cx='8' cy='3' r='2' fill='%23D4592E'/%3E%3C/svg%3E">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Isochrone: temporal road-network connectivity in Chennai">
 <meta property="og:description" content="A research workstation for time-to-isolation on the Chennai road network: a terrain spill-fill flood scenario, a widest-path isolation solver over 122,140 nodes, and the uncertainty around both.">
@@ -44,14 +44,18 @@
 
 <main>
 
-<!-- ────────────────────────────── MAP ────────────────────────────── -->
-<section class="view view--map" id="view-map" role="tabpanel" aria-labelledby="tab-map">
+<!-- MAP -->
+<section class="view" id="view-map" role="tabpanel" aria-labelledby="tab-map">
 
-  <aside class="rail" aria-label="Layers and parameters">
-    <div class="rail__scroll">
+  <div class="mapmod">
+    <div class="stage" id="stage">
+      <canvas id="map" aria-label="Map of the Chennai road network coloured by modelled failure time. The settlement table below carries the same data as text."></canvas>
+    </div>
 
-      <section class="block">
-        <h2 class="block__h">Layers</h2>
+    <div class="ovcol ovcol--l">
+    <details class="ov" open>
+      <summary>Layers</summary>
+      <div class="ov__b">
         <ul class="layers">
           <li><label class="chk"><input type="checkbox" id="lay-terrain"><span class="chk__box"></span><span class="chk__t">Elevation relief</span><span class="prov prov--m" title="Measured">M</span></label></li>
           <li><label class="chk"><input type="checkbox" id="lay-safe" checked><span class="chk__box"></span><span class="chk__t">Safe ground ≥ 12 m</span><span class="prov prov--a" title="Assumed threshold">A</span></label></li>
@@ -60,33 +64,125 @@
           <li><label class="chk"><input type="checkbox" id="lay-places" checked><span class="chk__box"></span><span class="chk__t">Settlements</span><span class="prov prov--s" title="Simulated state">S</span></label></li>
           <li><label class="chk"><input type="checkbox" id="lay-route" checked><span class="chk__box"></span><span class="chk__t">Last accessible route</span><span class="prov prov--s" title="Simulated">S</span></label></li>
           <li><label class="chk"><input type="checkbox" id="lay-care"><span class="chk__box"></span><span class="chk__t">Hospitals &amp; shelters</span><span class="prov prov--m" title="Measured">M</span></label></li>
-          <li><label class="chk"><input type="checkbox" id="lay-standin"><span class="chk__box"></span><span class="chk__t">Stand-in wet raster</span><span class="prov prov--x" title="Stand-in, not observation">X</span></label></li>
         </ul>
-      </section>
+      </div>
+    </details>
 
-      <section class="block">
-        <h2 class="block__h">Road state at <span class="mono" data-bind="t_label">t+0h</span></h2>
+    <div class="ov">
+      <div class="ov__h">Road state at <span class="mono" data-bind="t_label">t+0h</span></div>
+      <div class="ov__b">
         <ul class="legend">
-          <li><i class="sw sw--failed"></i>Impassable, τ ≤ t<b class="mono" data-bind="leg_failed">—</b></li>
-          <li><i class="sw sw--soon"></i>Fails within 6 h<b class="mono" data-bind="leg_soon">—</b></li>
-          <li><i class="sw sw--open"></i>Passable<b class="mono" data-bind="leg_open">—</b></li>
-          <li><i class="sw sw--never"></i>Never reached by water<b class="mono" data-bind="leg_never">—</b></li>
+          <li><i class="sw sw--failed"></i>Impassable, &tau; &le; t<b class="mono" data-bind="leg_failed">&mdash;</b></li>
+          <li><i class="sw sw--soon"></i>Fails within 6 h<b class="mono" data-bind="leg_soon">&mdash;</b></li>
+          <li><i class="sw sw--open"></i>Passable<b class="mono" data-bind="leg_open">&mdash;</b></li>
+          <li><i class="sw sw--never"></i>Never reached by water<b class="mono" data-bind="leg_never">&mdash;</b></li>
         </ul>
-      </section>
+      </div>
+    </div>
 
-      <section class="block">
-        <h2 class="block__h">Settlement symbols</h2>
+    <div class="ov">
+      <div class="ov__h">Settlement symbols</div>
+      <div class="ov__b">
         <ul class="legend legend--sym">
           <li><i class="sym sym--iso"></i>Isolated by t</li>
           <li><i class="sym sym--conn"></i>Still connected</li>
-          <li><i class="sym sym--unsure"></i>Dashed ring · MC agreement &lt; 0.5</li>
-          <li><i class="sym sym--size"></i>Radius · population band</li>
+          <li><i class="sym sym--unsure"></i>Dashed ring &middot; MC agreement &lt; 0.5</li>
+          <li><i class="sym sym--size"></i>Radius &middot; population band</li>
         </ul>
-        <p class="note note--plain">Symbols use the Monte-Carlo median; road colour uses the deterministic solve.</p>
-      </section>
+      </div>
+    </div>
+    </div>
 
-      <section class="block">
-        <h2 class="block__h">Scenario parameters</h2>
+    <div class="ovcol ovcol--r">
+    <div class="ov">
+      <div class="hudread">
+        <span class="hudread__t" data-bind="hud_time">t+0 h</span>
+        <span class="hudread__d"><span data-bind="hud_iso">0</span> isolated · <span data-bind="hud_people">0</span> people</span>
+      </div>
+      <div class="tools" style="flex-direction:row;border-top:1px solid var(--line)">
+        <button class="iconbtn" id="zoom-in" aria-label="Zoom in">+</button>
+        <button class="iconbtn" id="zoom-out" aria-label="Zoom out">−</button>
+        <button class="iconbtn" id="zoom-fit" aria-label="Fit the whole network">⤢</button>
+      </div>
+    </div>
+
+    <div class="ov">
+      <div class="ov__h">Selected settlement</div>
+      <div class="detail" id="detail" aria-live="polite">
+        <p class="detail__empty">Select a settlement on the map or in the table below to see its isolation time, uncertainty interval and last accessible route.</p>
+      </div>
+    </div>
+    </div>
+
+    <div class="ov ov--bl">
+      <div class="scalebar"><span class="scalebar__line" id="scalebar-line"></span><span class="mono" id="scalebar-label">—</span></div>
+      <div class="hud__c mono" id="cursor-ll">—</div>
+    </div>
+
+    <p class="ov ov--br">Road geometry © OpenStreetMap contributors (ODbL) · elevation from the AWS Terrain Tiles public dataset</p>
+  </div>
+
+  <div class="console">
+
+    <section class="mod" aria-label="Scenario timeline">
+      <div class="mod__h">
+        <h2 class="mod__t">Scenario timeline</h2>
+        <span class="mod__m">modelled · 48 h horizon</span>
+      </div>
+      <div class="tl__head">
+        <button class="playbtn" id="play" aria-label="Play the scenario">▶</button>
+        <div class="tl__title">
+          <label class="tl__h" for="scrub">Scenario hour</label>
+          <span class="tl__v mono" data-bind="tl_t">t+0 h</span>
+        </div>
+        <div class="tl__stats">
+          <span class="kv"><span class="kv__k">isolated</span><span class="kv__v mono" data-bind="tl_iso">—</span></span>
+          <span class="kv"><span class="kv__k">people cut off</span><span class="kv__v mono" data-bind="tl_people">—</span></span>
+          <span class="kv"><span class="kv__k">road nodes under water</span><span class="kv__v mono" data-bind="tl_frac">—</span></span>
+        </div>
+      </div>
+      <div class="tl__chart">
+        <canvas id="tlchart"></canvas>
+        <input type="range" id="scrub" min="0" max="48" step="1" value="0">
+      </div>
+    </section>
+
+    <section class="mod c8" aria-label="Settlement analysis">
+      <div class="mod__h">
+        <h2 class="mod__t">Settlements</h2>
+        <span class="mod__m">ranked by triage score</span>
+      </div>
+      <div class="panel__bar">
+        <div class="segs" role="group" aria-label="Filter settlements">
+          <button class="seg is-on" data-filter="all">All <b data-bind="c_all">—</b></button>
+          <button class="seg" data-filter="go">Go <b data-bind="c_go">—</b></button>
+          <button class="seg" data-filter="verify">Verify <b data-bind="c_verify">—</b></button>
+          <button class="seg" data-filter="cut">Cut by t <b data-bind="c_cut">—</b></button>
+        </div>
+        <label class="search">
+          <span class="vh">Search settlements</span>
+          <input type="search" id="q" placeholder="Search" autocomplete="off">
+        </label>
+      </div>
+      <div class="tablewrap">
+        <table class="tbl" id="tbl">
+          <thead>
+            <tr>
+              <th scope="col"><button class="sortbtn" data-sort="name">Settlement</button></th>
+              <th scope="col" class="num"><button class="sortbtn" data-sort="tti">TTI h</button></th>
+              <th scope="col" class="num"><button class="sortbtn" data-sort="conf">Conf</button></th>
+              <th scope="col" class="num"><button class="sortbtn is-on" data-sort="score">Rank</button></th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="c4" style="display:grid;gap:var(--gap)">
+    <section class="mod">
+      <div class="mod__h"><h2 class="mod__t">Scenario parameters</h2><span class="mod__m">assumed</span></div>
+      <div class="mod__b">
         <dl class="params">
           <dt>Rise rate</dt><dd class="mono"><span data-bind="p_rate">—</span> m/h <span class="prov prov--a">A</span></dd>
           <dt>Safe elevation</dt><dd class="mono"><span data-bind="p_safe">—</span> m <span class="prov prov--a">A</span></dd>
@@ -96,113 +192,42 @@
           <dt>Rate range</dt><dd class="mono"><span data-bind="p_range">—</span> m/h</dd>
           <dt>Flood seeds</dt><dd class="mono"><span data-bind="p_src">—</span> nodes</dd>
         </dl>
-      </section>
-
-      <section class="block">
-        <h2 class="block__h">Provenance</h2>
+      </div>
+    </section>
+    <section class="mod">
+      <div class="mod__h"><h2 class="mod__t">Provenance</h2><span class="mod__m">what each layer rests on</span></div>
+      <div class="mod__b">
         <ul class="provkey">
-          <li><span class="prov prov--m">M</span>Measured · OSM geometry, AWS DEM elevation</li>
-          <li><span class="prov prov--s">S</span>Simulated · flood level, τ, TTI, triage</li>
-          <li><span class="prov prov--a">A</span>Assumed · thresholds, rates, population bands</li>
-          <li><span class="prov prov--x">X</span>Stand-in · a DEM-painted raster, not satellite</li>
+          <li><span class="prov prov--m">M</span>Measured · OpenStreetMap geometry, AWS Terrain Tiles elevation</li>
+          <li><span class="prov prov--s">S</span>Simulated · flood level, road failure time τ, time to isolation, triage score</li>
+          <li><span class="prov prov--a">A</span>Assumed · safe elevation, rise rate, DEM error, population bands</li>
+          <li><span class="prov prov--x">X</span>Unmeasured · agreement with observed road closures</li>
         </ul>
-        <p class="note">No ground-truth road-closure record for Chennai 2015 was available, so nothing here is validated against observed closures.</p>
-      </section>
-
-    </div>
-  </aside>
-
-  <div class="stage" id="stage">
-    <canvas id="map" aria-label="Map of the Chennai road network coloured by modelled failure time. The settlement table beside it carries the same data as text."></canvas>
-
-    <div class="hud hud--tl">
-      <div class="hud__t mono" data-bind="hud_time">t+0 h</div>
-      <div class="hud__d mono"><span data-bind="hud_iso">0</span> settlements isolated · <span data-bind="hud_people">0</span> people</div>
+        <p class="note">No georeferenced record of which Chennai roads were impassable in December 2015 was located, so nothing here is validated against observed closures. The flood is a modelled scenario, not an observation of that event.</p>
+      </div>
+    </section>
     </div>
 
-    <div class="hud hud--tr">
-      <button class="iconbtn" id="zoom-in" aria-label="Zoom in">+</button>
-      <button class="iconbtn" id="zoom-out" aria-label="Zoom out">−</button>
-      <button class="iconbtn" id="zoom-fit" aria-label="Fit the whole network">⤢</button>
-    </div>
 
-    <div class="hud hud--bl">
-      <div class="scalebar"><span class="scalebar__line" id="scalebar-line"></span><span class="mono" id="scalebar-label">—</span></div>
-      <div class="hud__c mono" id="cursor-ll">—</div>
-    </div>
-
-    <p class="hud hud--br attrib">Road geometry © OpenStreetMap contributors (ODbL) · elevation from the AWS Terrain Tiles public dataset</p>
   </div>
-
-  <aside class="panel" aria-label="Settlement analysis">
-    <div class="detail" id="detail" aria-live="polite">
-      <p class="detail__empty">Select a settlement on the map or in the table to see its isolation time, uncertainty interval and last accessible route.</p>
-    </div>
-
-    <div class="panel__bar">
-      <div class="segs" role="group" aria-label="Filter settlements">
-        <button class="seg is-on" data-filter="all">All <b data-bind="c_all">—</b></button>
-        <button class="seg" data-filter="go">Go <b data-bind="c_go">—</b></button>
-        <button class="seg" data-filter="verify">Verify <b data-bind="c_verify">—</b></button>
-        <button class="seg" data-filter="cut">Cut by t <b data-bind="c_cut">—</b></button>
-      </div>
-      <label class="search">
-        <span class="vh">Search settlements</span>
-        <input type="search" id="q" placeholder="Search" autocomplete="off">
-      </label>
-    </div>
-
-    <div class="tablewrap">
-      <table class="tbl" id="tbl">
-        <thead>
-          <tr>
-            <th scope="col"><button class="sortbtn" data-sort="name">Settlement</button></th>
-            <th scope="col" class="num"><button class="sortbtn" data-sort="tti">TTI h</button></th>
-            <th scope="col" class="num"><button class="sortbtn" data-sort="conf">Conf</button></th>
-            <th scope="col" class="num"><button class="sortbtn is-on" data-sort="score">Rank</button></th>
-          </tr>
-        </thead>
-        <tbody id="tbody"></tbody>
-      </table>
-    </div>
-  </aside>
-
-  <footer class="timeline" aria-label="Scenario timeline">
-    <div class="tl__head">
-      <button class="playbtn" id="play" aria-label="Play the scenario">▶</button>
-      <div class="tl__title">
-        <label class="tl__h" for="scrub">Scenario hour</label>
-        <span class="tl__v mono" data-bind="tl_t">t+0 h</span>
-      </div>
-      <div class="tl__stats">
-        <span class="kv"><span class="kv__k">isolated</span><span class="kv__v mono" data-bind="tl_iso">—</span></span>
-        <span class="kv"><span class="kv__k">people cut off</span><span class="kv__v mono" data-bind="tl_people">—</span></span>
-        <span class="kv"><span class="kv__k">road nodes under water</span><span class="kv__v mono" data-bind="tl_frac">—</span></span>
-      </div>
-    </div>
-    <div class="tl__chart">
-      <canvas id="tlchart"></canvas>
-      <input type="range" id="scrub" min="0" max="48" step="1" value="0">
-    </div>
-  </footer>
 </section>
 
-<!-- ──────────────────────────── BASELINE ──────────────────────────── -->
-<section class="view doc" id="view-baseline" role="tabpanel" aria-labelledby="tab-baseline" hidden>
-  <div class="doc__wrap">
-    <header class="doc__head">
-      <h2>Does the network answer differ from the water answer?</h2>
-      <p class="lede">The cheap alternative to this whole project is to rank neighbourhoods by how much water sits on them. If that ranking matched Isochrone's, the graph work would buy nothing. This view compares the two on the same <span class="mono" data-bind="b_n">—</span> settlements.</p>
-    </header>
+<!-- BASELINE -->
+<section class="view" id="view-baseline" role="tabpanel" aria-labelledby="tab-baseline" hidden>
+  <div class="console">
+    <h2 class="doc__lede" style="font-size:15px;font-weight:620;color:var(--ink)">Does the network answer differ from the water answer?</h2>
+    <p class="doc__lede">The cheap alternative to this whole project is to rank neighbourhoods by how much water sits on them. If that ranking matched Isochrone's, the graph work would buy nothing. This view compares the two on the same <span class="mono" data-bind="b_n">—</span> settlements.</p>
 
-    <div class="figrow">
-      <figure class="fig">
-        <div class="fig__plot"><canvas id="b-scatter"></canvas></div>
-        <figcaption class="fig__cap">
-          <span class="fig__t">Isolation urgency against inundation extent</span>
-          <span class="fig__s">Each point is one settlement. Axes are ranks, so a perfect match would lie on the diagonal.</span>
-        </figcaption>
-      </figure>
+    <section class="mod c8">
+      <div class="mod__h">
+        <h3 class="mod__t">Isolation urgency against inundation extent</h3>
+        <span class="mod__m">ranks · a perfect match lies on the diagonal</span>
+      </div>
+      <div class="mod__b"><div class="fig__plot"><canvas id="b-scatter"></canvas></div></div>
+    </section>
+
+    <section class="mod c4">
+      <div class="mod__h"><h3 class="mod__t">Rank agreement</h3></div>
       <div class="stats">
         <div class="stat">
           <span class="stat__k">Spearman ρ · decision-time extent</span>
@@ -225,26 +250,34 @@
           <span class="stat__n">A proximity-only ranking is close to unrelated</span>
         </div>
       </div>
-    </div>
-
-    <section class="sub">
-      <h3>Extent gets more informative the longer you wait</h3>
-      <p>Inundation extent inside a 500 m buffer, scored against the isolation label at four decision times. It is weakest exactly when a triage decision would be taken.</p>
-      <table class="tbl tbl--doc" id="b-sweep"><thead><tr>
-        <th scope="col">Decision time</th><th scope="col" class="num">Water level</th>
-        <th scope="col" class="num">AUC</th><th scope="col" class="num">Spearman ρ</th><th scope="col" class="num">Mean inundated fraction</th>
-      </tr></thead><tbody></tbody></table>
     </section>
 
-    <section class="sub sub--split">
-      <div>
-        <h3>Urgent by network, quiet by water</h3>
-        <p class="sub__n">Top-20 by time-to-isolation, not top-20 by extent at 12 h. These are the settlements a water-extent map would miss.</p>
+    <section class="mod">
+      <div class="mod__h">
+        <h3 class="mod__t">Extent gets more informative the longer you wait</h3>
+        <span class="mod__m">500 m buffer · scored against the isolation label</span>
+      </div>
+      <div class="mod__b">
+        <p>Inundation extent inside a 500 m buffer, scored against the isolation label at four decision times. It is weakest exactly when a triage decision would be taken.</p>
+        <table class="tbl tbl--doc" id="b-sweep"><thead><tr>
+          <th scope="col">Decision time</th><th scope="col" class="num">Water level</th>
+          <th scope="col" class="num">AUC</th><th scope="col" class="num">Spearman ρ</th><th scope="col" class="num">Mean inundated fraction</th>
+        </tr></thead><tbody></tbody></table>
+      </div>
+    </section>
+
+    <section class="mod c6">
+      <div class="mod__h"><h3 class="mod__t">Urgent by network, quiet by water</h3></div>
+      <div class="mod__b">
+        <p>Top-20 by time-to-isolation, not top-20 by extent at 12 h. These are the settlements a water-extent map would miss.</p>
         <ul class="cases" id="b-netonly"></ul>
       </div>
-      <div>
-        <h3>Wet by water, patient by network</h3>
-        <p class="sub__n">Top-20 by extent at 12 h, not top-20 by time-to-isolation. Flooded locally, yet still holding a road out.</p>
+    </section>
+
+    <section class="mod c6">
+      <div class="mod__h"><h3 class="mod__t">Wet by water, patient by network</h3></div>
+      <div class="mod__b">
+        <p>Top-20 by extent at 12 h, not top-20 by time-to-isolation. Flooded locally, yet still holding a road out.</p>
         <ul class="cases" id="b-extonly"></ul>
       </div>
     </section>
@@ -253,178 +286,200 @@
   </div>
 </section>
 
-<!-- ─────────────────────────── ALGORITHM ─────────────────────────── -->
-<section class="view doc" id="view-algorithm" role="tabpanel" aria-labelledby="tab-algorithm" hidden>
-  <div class="doc__wrap">
-    <header class="doc__head">
-      <h2>Time-to-isolation is a widest path, not a shortest one</h2>
-      <p class="lede">A settlement keeps its road out until <em>every</em> route is cut. So its isolation time is the best bottleneck over all routes: a max-min quantity. Drag the failure times below and watch the answer move. This is the seven-node graph from <span class="mono">widest_path_exercise.py</span>.</p>
-    </header>
+<!-- ALGORITHM -->
+<section class="view" id="view-algorithm" role="tabpanel" aria-labelledby="tab-algorithm" hidden>
+  <div class="console">
+    <h2 class="doc__lede" style="font-size:15px;font-weight:620;color:var(--ink)">Time-to-isolation is a widest path, not a shortest one</h2>
+    <p class="doc__lede">A settlement keeps its road out until <em>every</em> route is cut. So its isolation time is the best bottleneck over all routes: a max-min quantity. Drag the failure times below and watch the answer move. This is the seven-node graph from <span class="mono">widest_path_reference.py</span>.</p>
 
-    <div class="algo">
-      <div class="algo__viz">
-        <canvas id="a-graph"></canvas>
+    <section class="mod c7">
+      <div class="mod__h">
+        <h3 class="mod__t">Graph</h3>
+        <span class="mod__m">edge label · hours until impassable</span>
       </div>
+      <div class="mod__b"><div class="algo__viz"><canvas id="a-graph"></canvas></div></div>
+    </section>
 
-      <div class="algo__side">
-        <section class="sub">
-          <h3>Road failure times</h3>
-          <div class="sliders" id="a-sliders"></div>
-        </section>
+    <div class="c5" style="display:grid;gap:var(--gap)">
+      <section class="mod">
+        <div class="mod__h"><h3 class="mod__t">Road failure times</h3></div>
+        <div class="mod__b"><div class="sliders" id="a-sliders"></div></div>
+      </section>
 
-        <section class="sub">
-          <h3>Time to isolation</h3>
+      <section class="mod">
+        <div class="mod__h"><h3 class="mod__t">Time to isolation</h3></div>
+        <div class="mod__b">
           <table class="tbl tbl--doc tbl--tight" id="a-result"><thead><tr>
             <th scope="col">Ward</th><th scope="col" class="num">TTI</th><th scope="col">Last route out</th>
           </tr></thead><tbody></tbody></table>
-        </section>
+        </div>
+      </section>
 
-        <section class="sub">
-          <h3>Reverse-time union-find</h3>
-          <p class="sub__n">Edges are added back latest-failing first. The hour at which a ward first joins the safe component is its TTI.</p>
+      <section class="mod">
+        <div class="mod__h"><h3 class="mod__t">Reverse-time union-find</h3></div>
+        <div class="mod__b">
+          <p>Edges are added back latest-failing first. The hour at which a ward first joins the safe component is its TTI.</p>
           <div class="stepper">
             <button class="btn" id="a-prev">Back</button>
             <button class="btn btn--p" id="a-next">Add next edge</button>
             <button class="btn" id="a-reset">Reset</button>
           </div>
           <ol class="steps" id="a-steps"></ol>
-        </section>
+        </div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- VALIDATION -->
+<section class="view" id="view-validation" role="tabpanel" aria-labelledby="tab-validation" hidden>
+  <div class="console">
+    <h2 class="doc__lede" style="font-size:15px;font-weight:620;color:var(--ink)">What has been checked, and what has not</h2>
+    <p class="doc__lede">Three different things could be true or false here: that the solver computes what it claims, that the ranking survives its parameters, and that the answer matches reality. The first two were tested. The third was not.</p>
+
+    <article class="vcard vcard--pass c4">
+      <span class="vcard__tag">Checked</span>
+      <h3>The solver computes the stated quantity</h3>
+      <p>Two independent oracles, a per-threshold breadth-first search and NetworkX connectivity, reproduce the engine on 500 random graphs, 10 hand-worked cases and 3 monotonicity properties.</p>
+    </article>
+    <article class="vcard vcard--pass c4">
+      <span class="vcard__tag">Checked</span>
+      <h3>Two unrelated algorithms agree on the real graph</h3>
+      <p>A maximum-bottleneck Dijkstra run backwards from safe ground reproduces the reverse-time union-find for <span class="mono" data-bind="v_cross">—</span> of <span class="mono" data-bind="v_crosstot">—</span> settlements on all <span class="mono" data-bind="v_edges">—</span> edges.</p>
+    </article>
+    <article class="vcard vcard--pass c4">
+      <span class="vcard__tag">Checked</span>
+      <h3>The ranking is invariant to the rise rate</h3>
+      <p>Rate rescales time, so it cannot reorder settlements. Spearman ρ = 1.000 against the 0.5 m/h base at every rate tested.</p>
+    </article>
+    <article class="vcard vcard--warn c4">
+      <span class="vcard__tag">Fragile</span>
+      <h3>The counts move with the safe threshold</h3>
+      <p>Settlements isolated within 48 h range from <span class="mono" data-bind="v_isolo">—</span> to <span class="mono" data-bind="v_isohi">—</span> across safe elevations of 10–14 m. The <em>order</em> holds up far better than the headcount.</p>
+    </article>
+    <article class="vcard vcard--fail c4">
+      <span class="vcard__tag">Not validated</span>
+      <h3>Nothing here is compared with observed road closures</h3>
+      <p>No georeferenced record of which Chennai roads were impassable in December 2015 was found. Without it, accuracy is unmeasured, and this interface does not claim it.</p>
+    </article>
+    <article class="vcard vcard--fail c4">
+      <span class="vcard__tag">Missing</span>
+      <h3>No observed flood raster was available</h3>
+      <p>Every number here comes from a modelled flood, not an observation of December 2015. A stand-in raster painted from the elevation model was tested and then removed: it left the Go / Verify split unchanged at <span class="mono" data-bind="v_split">—</span>, so it carried no information the terrain did not already carry. A real Sentinel-1 scene would be needed, and exporting one requires a Google login this project cannot script.</p>
+    </article>
+
+    <section class="mod c6">
+      <div class="mod__h">
+        <h3 class="mod__t">Safe-elevation sweep</h3>
+        <span class="mod__m">base 12 m</span>
       </div>
-    </div>
-  </div>
-</section>
-
-<!-- ─────────────────────────── VALIDATION ────────────────────────── -->
-<section class="view doc" id="view-validation" role="tabpanel" aria-labelledby="tab-validation" hidden>
-  <div class="doc__wrap">
-    <header class="doc__head">
-      <h2>What has been checked, and what has not</h2>
-      <p class="lede">Three different things could be true or false here: that the solver computes what it claims, that the ranking survives its parameters, and that the answer matches reality. The first two were tested. The third was not.</p>
-    </header>
-
-    <div class="verdicts">
-      <article class="vcard vcard--pass">
-        <span class="vcard__tag">Checked</span>
-        <h3>The solver computes the stated quantity</h3>
-        <p>Two independent oracles, a per-threshold breadth-first search and NetworkX connectivity, reproduce the engine on 500 random graphs, 10 hand-worked cases and 3 monotonicity properties.</p>
-      </article>
-      <article class="vcard vcard--pass">
-        <span class="vcard__tag">Checked</span>
-        <h3>Two unrelated algorithms agree on the real graph</h3>
-        <p>A maximum-bottleneck Dijkstra run backwards from safe ground reproduces the reverse-time union-find for <span class="mono" data-bind="v_cross">—</span> of <span class="mono" data-bind="v_crosstot">—</span> settlements on all <span class="mono" data-bind="v_edges">—</span> edges.</p>
-      </article>
-      <article class="vcard vcard--pass">
-        <span class="vcard__tag">Checked</span>
-        <h3>The ranking is invariant to the rise rate</h3>
-        <p>Rate rescales time, so it cannot reorder settlements. Spearman ρ = 1.000 against the 0.5 m/h base at every rate tested.</p>
-      </article>
-      <article class="vcard vcard--warn">
-        <span class="vcard__tag">Fragile</span>
-        <h3>The counts move with the safe threshold</h3>
-        <p>Settlements isolated within 48 h range from <span class="mono" data-bind="v_isolo">—</span> to <span class="mono" data-bind="v_isohi">—</span> across safe elevations of 10–14 m. The <em>order</em> holds up far better than the headcount.</p>
-      </article>
-      <article class="vcard vcard--fail">
-        <span class="vcard__tag">Not validated</span>
-        <h3>Nothing here is compared with observed road closures</h3>
-        <p>No georeferenced record of which Chennai roads were impassable in December 2015 was found. Without it, accuracy is unmeasured, and this interface does not claim it.</p>
-      </article>
-      <article class="vcard vcard--fail">
-        <span class="vcard__tag">Stand-in</span>
-        <h3>The “observed” raster is not satellite data</h3>
-        <p>The raster shipped with this project is painted from the elevation model, not observed by satellite. Seeding it marks <span class="mono" data-bind="v_wet">—</span> road nodes wet at t+0, and <span data-bind="v_standin_effect">—</span> Reading it as evidence would be circular: it largely restates the terrain the model already uses.</p>
-      </article>
-    </div>
-
-    <section class="sub">
-      <h3>Safe-elevation sweep</h3>
-      <p class="sub__n">Each row re-runs the whole pipeline at a different definition of safe ground and compares the ranking to the 12 m base.</p>
-      <table class="tbl tbl--doc" id="v-safe"><thead><tr>
-        <th scope="col">Safe elevation</th><th scope="col" class="num">Spearman ρ vs base</th>
-        <th scope="col" class="num">Top-20 overlap</th><th scope="col" class="num">Isolated within 48 h</th>
-      </tr></thead><tbody></tbody></table>
+      <div class="mod__b">
+        <p>Each row re-runs the whole pipeline at a different definition of safe ground and compares the ranking to the 12 m base.</p>
+        <table class="tbl tbl--doc" id="v-safe"><thead><tr>
+          <th scope="col">Safe elevation</th><th scope="col" class="num">Spearman ρ vs base</th>
+          <th scope="col" class="num">Top-20 overlap</th><th scope="col" class="num">Isolated within 48 h</th>
+        </tr></thead><tbody></tbody></table>
+      </div>
     </section>
 
-    <section class="sub">
-      <h3>Elevation-error ensemble</h3>
-      <p class="sub__n">How often each settlement lands in the top 20 across <span class="mono" data-bind="v_mc">—</span> draws of DEM error. A settlement that enters and leaves the list is a settlement whose priority is not resolved by this data.</p>
-      <div class="bars" id="v-ens"></div>
-      <p class="sub__n"><span class="mono" data-bind="v_always">—</span> always in the top 20 · <span class="mono" data-bind="v_some">—</span> sometimes · <span class="mono" data-bind="v_never">—</span> never</p>
+    <section class="mod c6">
+      <div class="mod__h">
+        <h3 class="mod__t">Elevation-error ensemble</h3>
+        <span class="mod__m"><span data-bind="v_mc">—</span> draws</span>
+      </div>
+      <div class="mod__b">
+        <p>How often each settlement lands in the top 20 across <span class="mono" data-bind="v_mc">—</span> draws of DEM error. A settlement that enters and leaves the list is a settlement whose priority is not resolved by this data.</p>
+        <div class="bars" id="v-ens"></div>
+        <p class="note note--plain"><span class="mono" data-bind="v_always">—</span> always in the top 20 · <span class="mono" data-bind="v_some">—</span> sometimes · <span class="mono" data-bind="v_never">—</span> never</p>
+      </div>
     </section>
   </div>
 </section>
 
-<!-- ───────────────────────────── METHOD ──────────────────────────── -->
-<section class="view doc" id="view-method" role="tabpanel" aria-labelledby="tab-method" hidden>
-  <div class="doc__wrap">
-    <header class="doc__head">
-      <h2>How a number on the map is produced</h2>
-      <p class="lede">Five stages run offline in Python; this page only draws their output. Every stage below names what it consumes, what it emits, and whether the result is measured or simulated.</p>
-    </header>
+<!-- METHOD -->
+<section class="view" id="view-method" role="tabpanel" aria-labelledby="tab-method" hidden>
+  <div class="console">
+    <h2 class="doc__lede" style="font-size:15px;font-weight:620;color:var(--ink)">How a number on the map is produced</h2>
+    <p class="doc__lede">Five stages run offline in Python; this page only draws their output. Every stage below names what it consumes, what it emits, and whether the result is measured or simulated.</p>
 
-    <ol class="pipe">
-      <li class="pipe__s">
-        <span class="pipe__n">01</span>
-        <div><h3>Road graph and terrain <span class="prov prov--m">M</span></h3>
-        <p>OpenStreetMap ways for Chennai become an undirected graph of <span class="mono" data-bind="m_nodes">—</span> nodes and <span class="mono" data-bind="m_edges">—</span> edges. Each node takes an elevation from the AWS Terrain Tiles dataset.</p>
-        <p class="pipe__k">Known limit: one-way tags are read but not enforced, so the graph is more connected than the street network.</p></div>
-      </li>
-      <li class="pipe__s">
-        <span class="pipe__n">02</span>
-        <div><h3>Spill-fill water level <span class="prov prov--s">S</span></h3>
-        <p>Water enters at waterways and at coastal nodes below 0.5 m (<span class="mono" data-bind="m_src">—</span> seeds), then spreads over terrain. A Dijkstra relaxation on <span class="mono">max(level, elevation)</span> gives each node the water level at which it first gets wet.</p>
-        <div class="fx"><span class="fx__l">F1</span><code>f(v) = min over paths from a seed of &nbsp;max elevation along the path</code></div></div>
-      </li>
-      <li class="pipe__s">
-        <span class="pipe__n">03</span>
-        <div><h3>Road failure time <span class="prov prov--s">S</span></h3>
-        <p>A road is impassable once both ends are wet. Dividing by the rise rate turns a water level into an hour.</p>
-        <div class="fx"><span class="fx__l">F2</span><code>τ(u,v) = max( f(u), f(v) ) / rate</code></div>
-        <p class="pipe__k">The rate is a pure rescale of time, so it changes the clock but never the order.</p></div>
-      </li>
-      <li class="pipe__s">
-        <span class="pipe__n">04</span>
-        <div><h3>Time to isolation <span class="prov prov--s">S</span></h3>
-        <p>A settlement is connected while one route to ground above <span class="mono" data-bind="m_safe">—</span> m survives. Its isolation time is therefore the best bottleneck over all routes, found by replaying failures backwards through a union-find.</p>
-        <div class="fx"><span class="fx__l">F3</span><code>TTI(s) = max over routes s → safe of &nbsp;min τ on the route</code></div></div>
-      </li>
-      <li class="pipe__s">
-        <span class="pipe__n">05</span>
-        <div><h3>Uncertainty and triage <span class="prov prov--s">S</span></h3>
-        <p><span class="mono" data-bind="m_mc">—</span> Monte-Carlo draws perturb elevation by ±<span class="mono" data-bind="m_sigma">—</span> m and the rate across <span class="mono" data-bind="m_range">—</span> m/h, giving an interval and an agreement score.</p>
-        <div class="fx"><span class="fx__l">F4</span><code>urgency = 1 / (1 + TTI / 6)</code></div>
-        <div class="fx"><span class="fx__l">F5</span><code>confidence = 2 · max(p, 1 − p) − 1</code></div>
-        <div class="fx"><span class="fx__l">F6</span><code>score = population × urgency × access / confidence</code></div>
-        <p class="pipe__k">Confidence is agreement between Monte-Carlo draws. It is not a calibrated probability, and it is not evidence that the model is right.</p></div>
-      </li>
-    </ol>
-
-    <section class="sub">
-      <h3>What each quantity rests on</h3>
-      <table class="tbl tbl--doc">
-        <thead><tr><th scope="col">Quantity</th><th scope="col">Basis</th><th scope="col">Status</th></tr></thead>
-        <tbody>
-          <tr><td>Road geometry, place and hospital locations</td><td>OpenStreetMap, downloaded without an account</td><td><span class="prov prov--m">M</span> Measured</td></tr>
-          <tr><td>Node elevation</td><td>AWS Terrain Tiles, ~30 m posting</td><td><span class="prov prov--m">M</span> Measured</td></tr>
-          <tr><td>Water level, τ, TTI, timeline</td><td>Spill-fill scenario over that terrain</td><td><span class="prov prov--s">S</span> Simulated</td></tr>
-          <tr><td>Population per settlement</td><td>Band by OpenStreetMap place type; only 4 of 387 carry a real tag</td><td><span class="prov prov--a">A</span> Assumed</td></tr>
-          <tr><td>Safe elevation, rise rate, DEM σ</td><td>Chosen parameters, swept in Validation</td><td><span class="prov prov--a">A</span> Assumed</td></tr>
-          <tr><td>“Observed” flood raster</td><td>Painted from the elevation model, not satellite</td><td><span class="prov prov--x">X</span> Stand-in</td></tr>
-          <tr><td>Agreement with real road closures</td><td>No georeferenced record located</td><td><span class="prov prov--x">X</span> Unmeasured</td></tr>
-        </tbody>
-      </table>
+    <section class="mod c7">
+      <div class="mod__h">
+        <h3 class="mod__t">Pipeline</h3>
+        <span class="mod__m">offline · Python · no login, no API key</span>
+      </div>
+      <div class="mod__b">
+        <ol class="pipe">
+          <li class="pipe__s">
+            <span class="pipe__n">01</span>
+            <div><h3>Road graph and terrain <span class="prov prov--m">M</span></h3>
+            <p>OpenStreetMap ways for Chennai become an undirected graph of <span class="mono" data-bind="m_nodes">—</span> nodes and <span class="mono" data-bind="m_edges">—</span> edges. Each node takes an elevation from the AWS Terrain Tiles dataset.</p>
+            <p class="pipe__k">Known limit: one-way tags are read but not enforced, so the graph is more connected than the street network.</p></div>
+          </li>
+          <li class="pipe__s">
+            <span class="pipe__n">02</span>
+            <div><h3>Spill-fill water level <span class="prov prov--s">S</span></h3>
+            <p>Water enters at waterways and at coastal nodes below 0.5 m (<span class="mono" data-bind="m_src">—</span> seeds), then spreads over terrain. A Dijkstra relaxation on <span class="mono">max(level, elevation)</span> gives each node the water level at which it first gets wet.</p>
+            <div class="fx"><span class="fx__l">F1</span><code>f(v) = min over paths from a seed of &nbsp;max elevation along the path</code></div></div>
+          </li>
+          <li class="pipe__s">
+            <span class="pipe__n">03</span>
+            <div><h3>Road failure time <span class="prov prov--s">S</span></h3>
+            <p>A road is impassable once both ends are wet. Dividing by the rise rate turns a water level into an hour.</p>
+            <div class="fx"><span class="fx__l">F2</span><code>τ(u,v) = max( f(u), f(v) ) / rate</code></div>
+            <p class="pipe__k">The rate is a pure rescale of time, so it changes the clock but never the order.</p></div>
+          </li>
+          <li class="pipe__s">
+            <span class="pipe__n">04</span>
+            <div><h3>Time to isolation <span class="prov prov--s">S</span></h3>
+            <p>A settlement is connected while one route to ground above <span class="mono" data-bind="m_safe">—</span> m survives. Its isolation time is therefore the best bottleneck over all routes, found by replaying failures backwards through a union-find.</p>
+            <div class="fx"><span class="fx__l">F3</span><code>TTI(s) = max over routes s → safe of &nbsp;min τ on the route</code></div></div>
+          </li>
+          <li class="pipe__s">
+            <span class="pipe__n">05</span>
+            <div><h3>Uncertainty and triage <span class="prov prov--s">S</span></h3>
+            <p><span class="mono" data-bind="m_mc">—</span> Monte-Carlo draws perturb elevation by ±<span class="mono" data-bind="m_sigma">—</span> m and the rate across <span class="mono" data-bind="m_range">—</span> m/h, giving an interval and an agreement score.</p>
+            <div class="fx"><span class="fx__l">F4</span><code>urgency = 1 / (1 + TTI / 6)</code></div>
+            <div class="fx"><span class="fx__l">F5</span><code>confidence = 2 · max(p, 1 − p) − 1</code></div>
+            <div class="fx"><span class="fx__l">F6</span><code>score = population × urgency × access / confidence</code></div>
+            <p class="pipe__k">Confidence is agreement between Monte-Carlo draws. It is not a calibrated probability, and it is not evidence that the model is right.</p></div>
+          </li>
+        </ol>
+      </div>
     </section>
 
-    <section class="sub">
-      <h3>Reproducing it</h3>
-      <p class="sub__n">The workstation reads four generated files and nothing else. Rebuild them from the same inputs with:</p>
-      <pre class="code"><code>python flood_seg/chennai_real.py      # fetch OSM roads + AWS elevation
+    <div class="c5" style="display:grid;gap:var(--gap)">
+      <section class="mod">
+        <div class="mod__h"><h3 class="mod__t">What each quantity rests on</h3></div>
+        <div class="mod__b">
+          <table class="tbl tbl--doc tbl--tight">
+            <thead><tr><th scope="col">Quantity</th><th scope="col">Basis</th><th scope="col">Status</th></tr></thead>
+            <tbody>
+              <tr><td>Road geometry, place and hospital locations</td><td>OpenStreetMap, downloaded without an account</td><td><span class="prov prov--m">M</span></td></tr>
+              <tr><td>Node elevation</td><td>AWS Terrain Tiles, ~30 m posting</td><td><span class="prov prov--m">M</span></td></tr>
+              <tr><td>Water level, τ, TTI, timeline</td><td>Spill-fill scenario over that terrain</td><td><span class="prov prov--s">S</span></td></tr>
+              <tr><td>Population per settlement</td><td>Band by OpenStreetMap place type; only 4 of 387 carry a real tag</td><td><span class="prov prov--a">A</span></td></tr>
+              <tr><td>Safe elevation, rise rate, DEM σ</td><td>Chosen parameters, swept in Validation</td><td><span class="prov prov--a">A</span></td></tr>
+              <tr><td>Observed flood extent</td><td>None available; a DEM-painted stand-in was tested and removed</td><td><span class="prov prov--x">X</span></td></tr>
+              <tr><td>Agreement with real road closures</td><td>No georeferenced record located</td><td><span class="prov prov--x">X</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="mod">
+        <div class="mod__h"><h3 class="mod__t">Reproducing it</h3></div>
+        <div class="mod__b">
+          <p>The workstation reads four generated files and nothing else. Rebuild them from the same inputs with:</p>
+          <pre class="code"><code>python flood_seg/chennai_real.py      # fetch OSM roads + AWS elevation
 python flood_seg/chennai_pipeline.py  # flood scenario, isolation, Monte-Carlo
 python research/verify_solver.py      # solver oracles
 python research/baseline.py           # inundation-extent comparison
 python research/sensitivity.py        # parameter sweeps
 python web/build_data.py              # pack the browser bundle</code></pre>
-      <p class="sub__n">Sentinel-1 radar is the one stage that needs a Google Earth Engine account, which is why the shipped raster is a stand-in.</p>
-    </section>
+          <p class="note note--plain">Sentinel-1 radar is the one stage that needs a Google Earth Engine account, which is why no observed raster ships with this build.</p>
+        </div>
+      </section>
+    </div>
   </div>
 </section>
 

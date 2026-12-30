@@ -1,4 +1,4 @@
-/* Isochrone workstation — view switching, layer toggles, first selection. */
+/* Isochrone workstation: view switching, layer toggles, first selection. */
 
 (() => {
   'use strict';
@@ -21,7 +21,7 @@
 
   tabs.forEach(t => t.addEventListener('click', () => show(t.dataset.go)));
 
-  // left/right move between tabs, as a tablist should
+  // left/right move between tabs
   document.querySelector('.tabs').addEventListener('keydown', ev => {
     const i = tabs.indexOf(document.activeElement);
     if (i < 0) return;
@@ -36,12 +36,12 @@
     show(tabs[j].dataset.go);
   });
 
-  /* ---------- layers ------------------------------------------------- */
+  // layers
 
   const LAYER_IDS = {
     'lay-terrain': 'terrain', 'lay-safe': 'safe', 'lay-roads': 'roads',
     'lay-rivers': 'rivers', 'lay-places': 'places', 'lay-route': 'route',
-    'lay-care': 'care', 'lay-standin': 'standin',
+    'lay-care': 'care',
   };
   Object.entries(LAYER_IDS).forEach(([id, key]) => {
     const el = document.getElementById(id);
@@ -53,10 +53,10 @@
     });
   });
 
-  /* ---------- open on the highest-ranked settlement ------------------ */
+  // open on the highest-ranked settlement
 
-  // Open on the highest-ranked settlement that actually has a route to draw,
-  // so the last-accessible-route layer is visible on arrival.
+  // Highest-ranked settlement that has a route to draw, so the route layer
+  // is visible on arrival.
   const ranked = ISO.places.filter(p => p.action === 'go' && p.score)
     .sort((a, b) => b.score - a.score);
   const first = ranked.find(p => p.route >= 0 && p.bneck) || ranked[0];

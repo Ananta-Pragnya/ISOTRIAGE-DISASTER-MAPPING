@@ -1,44 +1,33 @@
-"""STUDY 1 (scenario): temporal connectivity (TTI) vs conventional inundation baselines.
+"""Time-to-isolation against conventional inundation baselines, same scenario.
 
-Research question
------------------
-Under the SAME flood scenario and modelling assumptions, how do settlement rankings
-based on temporal network connectivity (time-to-isolation, TTI) differ from rankings
-based on LOCAL INUNDATION severity?
+Question: under one flood scenario and one set of assumptions, how far do
+settlement rankings by time-to-isolation diverge from rankings by local
+inundation severity? Every baseline is derived from the same spill-fill field
+`f`, so the decision rule varies and the input data does not.
 
-Conventional baselines (all derived from the same spill-fill flood field `f`, so the
-only thing that differs is the DECISION RULE, not the input data):
+    A       area_inundation   fraction of road nodes within buffer_m of the place
+                              whose flood-arrival level is below the water level
+                              at the horizon; extent, ignoring connectivity
+    A_now   same at the decision-time water level, i.e. less information
+    B       isolated_binary   already cut off from safe ground at decision time
+    C       dist_to_hospital  metres to the nearest hospital; a deliberately weak
+                              accessibility comparator, not a severity baseline
 
-  A  area_inundation   : fraction of road nodes within `buffer_m` of the place whose
-                         flood-arrival level <= water level at the HORIZON.  ("how much of
-                         the area floods" -- extent/severity, ignores connectivity)
-  A_now                : same, but at the DECISION-TIME water level (less information).
-  B  isolated_binary   : is the place already cut off from safe ground at the decision time?
-                         (current connectivity -- a 0/1 conventional trigger)
-  C  dist_to_hospital  : metres to nearest hospital. EXPLICITLY a weak accessibility
-                         comparator, NOT a flood-severity baseline.
+Information matching. TTI uses the whole forward closure schedule; a single
+inundation snapshot uses less. Inundation is therefore reported twice, at the
+decision time (A_now, unmatched) and at the horizon (A, matched).
 
-Primary method:  TTI (hours until the last route to safe ground is severed).
+Tautology caveat. The script also measures how well each baseline recovers the
+scenario's own isolation outcome (label: TTI <= horizon). That label comes from
+the same closure model TTI uses, so strong TTI performance against it is
+circular and is not evidence of historical skill. The informative quantity is
+the gap: how much of the connectivity outcome local inundation fails to
+recover. research/historical_evidence.md sets out why this is not validation.
 
-Information matching
---------------------
-TTI uses the full forward closure schedule. A single inundation snapshot at the decision
-time uses less information, so we report inundation BOTH at the decision time (`A_now`,
-unmatched) and at the horizon (`A`, matched to TTI's information). This is disclosed, not
-hidden.
+    python research/baseline.py
 
-Internal-evaluation caveat
---------------------------
-We also measure how well each baseline recovers the scenario's own isolation outcome
-(label = TTI <= horizon). Because that label is produced by the same closure model TTI
-uses, high TTI performance here is tautological and is NOT evidence of historical skill.
-The informative quantity is the GAP: how much of the connectivity outcome local inundation
-FAILS to recover. See research/historical_evidence.md for why Study 1 != validation.
-
-Run:  python research/baseline.py
-Out:  research/results/baseline.json          (config + per-place table + metrics)
-      research/results/fig_tti_vs_inundation.png
-      research/results/fig_rank_agreement.png
+Writes research/results/baseline.json, fig_tti_vs_inundation.png,
+fig_rank_agreement.png.
 """
 from __future__ import annotations
 import json, math, os, sys, time
@@ -54,7 +43,7 @@ RESULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 
 @dataclass
 class Config:
-    rate: float = 0.5          # m/h vertical rise (fixed; ranking is rate-invariant -- see audit)
+    rate: float = 0.5          # m/h; the ranking is rate-invariant, see the audit
     safe_elev: float = 12.0    # m; >= this is "safe high ground"
     horizon_h: float = 48.0    # forecast window
     decision_h: float = 12.0   # "now" at which a conventional snapshot would be taken
@@ -63,7 +52,7 @@ class Config:
     seed: int = 0
 
 
-# ---------------------------------------------------------------- geometry helpers
+# geometry helpers
 def latlon_to_local_m(coords):
     """Equirectangular projection to metres about the bbox centroid (fine for a city-sized bbox)."""
     lat0 = float(np.median(coords[:, 0]))
@@ -73,7 +62,7 @@ def latlon_to_local_m(coords):
     return np.column_stack([x, y])
 
 
-# ---------------------------------------------------------------- rank statistics (hand-rolled, transparent)
+# rank statistics, hand-rolled to keep the dependency surface small
 def rankdata(a):
     """Average ranks, ties shared (like scipy.stats.rankdata default)."""
     a = np.asarray(a, float)
@@ -133,7 +122,7 @@ def topk_jaccard(score_a, score_b, k, higher_is_more_urgent_a=True, higher_is_mo
     return (len(ia & ib) / u) if u else float("nan")
 
 
-# ---------------------------------------------------------------- experiment
+# experiment
 def run(cfg: Config = Config()):
     os.makedirs(RESULTS, exist_ok=True)
     t0 = time.perf_counter()
@@ -158,11 +147,11 @@ def run(cfg: Config = Config()):
     xy = latlon_to_local_m(c.coords)
     tree = cKDTree(xy)
 
-    # hospitals -> nearest local-metre coords for a distance comparator
+    # hospitals in local metre coordinates, for the distance comparator
     hosp = c.feats["hospitals"]
     if hosp:
         hll = np.array([[h["lat"], h["lon"]] for h in hosp], float)
-        # project hospital latlon with the SAME transform as nodes
+        # same transform as the road nodes
         lat0 = float(np.median(c.coords[:, 0])); lon0 = float(np.median(c.coords[:, 1]))
         R = 6371000.0
         hx = np.radians(hll[:, 1] - lon0) * R * math.cos(math.radians(lat0))
@@ -171,7 +160,7 @@ def run(cfg: Config = Config()):
     else:
         htree = None
 
-    # structural reachability (can the place EVER reach safe ground with all edges?)
+    # structural reachability: any path to safe ground with every edge present
     import collections
     sink = c.n
     alladj = collections.defaultdict(list)
@@ -187,11 +176,11 @@ def run(cfg: Config = Config()):
                 seen.add(y); dq.append(y)
 
     rows = []
-    buffers = []                                              # per-place road-node index sets (reused for sweep)
+    buffers = []                                              # per-place road-node index sets
     for i, p in enumerate(c.places):
         q = c.snap[i]
         t = tti[q]
-        idx = tree.query_ball_point(xy[q], cfg.buffer_m)      # road nodes within buffer
+        idx = tree.query_ball_point(xy[q], cfg.buffer_m)
         nb = np.array(idx, int)
         buffers.append(nb)
         area_inund_H = float(flooded_H[nb].mean()) if nb.size else 0.0
@@ -211,10 +200,10 @@ def run(cfg: Config = Config()):
             "dist_hospital_m": (None if math.isnan(dist_hosp) else round(dist_hosp, 1)),
         })
 
-    # ---- analysis cohort: places that can EVER reach safe ground (exclude structural islands) ----
+    # cohort: places with some path to safe ground, excluding structural islands
     cohort_idx = [i for i, r in enumerate(rows) if r["connected_ever"]]
     cohort = [rows[i] for i in cohort_idx]
-    # urgency score for ranking: soonest isolation = most urgent. Never-isolated -> urgency 0.
+    # ranking score: soonest isolation is most urgent, never-isolated scores 0
     def urgency(r):
         return 0.0 if r["tti_h"] is None else 1.0 / (1.0 + r["tti_h"] / 6.0)
     tti_urg = np.array([urgency(r) for r in cohort])
@@ -223,7 +212,7 @@ def run(cfg: Config = Config()):
     iso_bin = np.array([1.0 if r["isolated_by_decision"] else 0.0 for r in cohort])
     dist = np.array([(r["dist_hospital_m"] if r["dist_hospital_m"] is not None else np.nan) for r in cohort])
 
-    # scenario isolation label (internal target): isolated within the horizon
+    # internal label: isolated within the horizon
     label_iso = np.array([(r["tti_h"] is not None) for r in cohort]).astype(int)
 
     metrics = {
@@ -241,7 +230,7 @@ def run(cfg: Config = Config()):
             "area_inund_now": round(topk_jaccard(tti_urg, area_N, cfg.topk), 3),
         },
         "internal_recovery_of_isolation_label": {
-            "note": "target = (TTI<=horizon); produced by the SAME model as TTI. Tautological for TTI; informative only as the inundation GAP.",
+            "note": "target = (TTI<=horizon), produced by the same model as TTI. Circular for TTI; informative only as the inundation gap.",
             "auc_area_inund_horizon": round(auc_mann_whitney(area_H, label_iso), 3),
             "auc_area_inund_now": round(auc_mann_whitney(area_N, label_iso), 3),
             "ap_area_inund_horizon": round(average_precision(area_H, label_iso), 3),
@@ -250,8 +239,8 @@ def run(cfg: Config = Config()):
         },
     }
 
-    # ---- decision-time sweep: how much can a flood map at time t_d say about eventual isolation? ----
-    # (information matching: later snapshots see more of the schedule, approaching TTI's information)
+    # decision-time sweep: a later snapshot sees more of the closure schedule,
+    # so it approaches TTI's information
     sweep = []
     for td in [3.0, 6.0, 12.0, 24.0]:
         wl = cfg.rate * td
@@ -263,17 +252,16 @@ def run(cfg: Config = Config()):
                       "mean_inund_fraction": round(float(a_td.mean()), 3)})
     metrics["decision_time_sweep"] = {
         "note": "Inundation extent within buffer at increasing decision times vs the (TTI-defined) isolation "
-                "outcome. AUC rises toward 1 as the snapshot approaches the horizon -- i.e. extent only matches "
+                "outcome. AUC rises toward 1 as the snapshot approaches the horizon, so extent only matches "
                 "connectivity once the flood is nearly complete; earlier, the network view carries extra signal.",
         "rows": sweep,
     }
 
-    # ---- disagreement sets (the scientific payload) ----
-    # Uses the DISCRIMINATING inundation signal: the flood map at the decision time (area_now).
-    # (area at the horizon saturates to ~1.0 under near-total inundation and cannot rank -- see sweep.)
+    # Disagreement sets, against the flood map at the decision time. Area at the
+    # horizon saturates near 1.0 under near-total inundation and cannot rank.
     cohort_arr = cohort
-    rank_tti = rankdata(-tti_urg)          # rank 1 = most urgent by TTI
-    rank_area = rankdata(-area_N)          # rank 1 = most inundated at the decision time
+    rank_tti = rankdata(-tti_urg)          # rank 1 is most urgent
+    rank_area = rankdata(-area_N)          # rank 1 is most inundated at decision time
     k = cfg.topk
     top_tti = set(np.argsort(-tti_urg)[:k])
     top_area = set(np.argsort(-area_N)[:k])
@@ -287,14 +275,14 @@ def run(cfg: Config = Config()):
                 "tti_rank": int(rank_tti[i]), "area_now_rank": int(rank_area[i])}
 
     metrics["network_only_urgent"] = {
-        "description": "Top-%d by TTI (soonest to lose road access) but NOT top-%d by decision-time inundation "
+        "description": "Top-%d by TTI (soonest to lose road access) but not top-%d by decision-time inundation "
                        "-- places a local-flooding snapshot at t=%gh would under-prioritise because their last "
                        "route out is severed upstream before the place itself looks badly flooded." % (k, k, cfg.decision_h),
         "count": len(network_only),
         "places": [describe(i) for i in network_only],
     }
     metrics["extent_only_flooded"] = {
-        "description": "Top-%d by decision-time inundation but NOT top-%d by TTI -- locally flooded at t=%gh yet "
+        "description": "Top-%d by decision-time inundation but not top-%d by TTI; locally flooded at t=%gh yet "
                        "they retain a route to safe ground, so an extent-only trigger would over-prioritise them." % (k, k, cfg.decision_h),
         "count": len(extent_only),
         "places": [describe(i) for i in extent_only],
@@ -306,7 +294,7 @@ def run(cfg: Config = Config()):
 
     _figures(cfg, cohort_arr, tti_urg, area_N, label_iso, network_only, extent_only)
 
-    # ---- console report ----
+    # console report
     print("=" * 72)
     print("STUDY 1  TTI vs inundation baselines  (scenario, rate=%.2f m/h, buffer=%dm)" % (cfg.rate, cfg.buffer_m))
     print("=" * 72)
@@ -318,7 +306,7 @@ def run(cfg: Config = Config()):
     print("\nTop-%d Jaccard overlap with TTI ranking:" % cfg.topk)
     for k2, v in metrics["topk_jaccard_vs_tti"].items():
         if k2 != "k": print(f"   {k2:<22} J = {v:.3f}")
-    print("\nInternal recovery of the scenario isolation label (NOT validation):")
+    print("\nInternal recovery of the scenario isolation label (not validation):")
     ir = metrics["internal_recovery_of_isolation_label"]
     print(f"   base rate isolated = {ir['base_rate']:.3f}")
     print(f"   area_inund_horizon AUC = {ir['auc_area_inund_horizon']}  AP = {ir['ap_area_inund_horizon']}")
@@ -328,11 +316,11 @@ def run(cfg: Config = Config()):
         print("   t_d=%4gh  water=%4.1fm  mean_inund=%.2f  AUC=%.3f  Spearman=%+.3f"
               % (s["decision_h"], s["water_level_m"], s["mean_inund_fraction"],
                  s["auc_vs_isolation_label"], s["spearman_vs_tti_urgency"]))
-    print(f"\nNETWORK-ONLY urgent (top-{cfg.topk} TTI, not top-{cfg.topk} decision-time inundation): {len(network_only)}")
+    print(f"\nNetwork-only urgent (top-{cfg.topk} TTI, not top-{cfg.topk} decision-time inundation): {len(network_only)}")
     for d in metrics["network_only_urgent"]["places"][:12]:
         print("   %-24s TTI=%5sh  inund(t_d)=%.2f  elev=%4.1fm" %
               (d["name"][:23], d["tti_h"], d["area_inund_now"], d["node_elev"]))
-    print(f"\nEXTENT-ONLY flooded (top-{cfg.topk} decision-time inundation, retain a route out): {len(extent_only)}")
+    print(f"\nExtent-only flooded (top-{cfg.topk} decision-time inundation, retain a route out): {len(extent_only)}")
     for d in metrics["extent_only_flooded"]["places"][:8]:
         print("   %-24s TTI=%5sh  inund(t_d)=%.2f" % (d["name"][:23], d["tti_h"], d["area_inund_now"]))
     print("\n-> research/results/baseline.json  + 2 figures")
@@ -344,8 +332,8 @@ def _figures(cfg, cohort, tti_urg, area_H, label_iso, network_only, extent_only)
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    # Fig 1: TTI (hours) vs area inundation at horizon, disagreement highlighted
-    tti_h = np.array([ (72.0 if r["tti_h"] is None else r["tti_h"]) for r in cohort ])  # never -> 72 (off top)
+    # TTI against area inundation at the horizon, disagreements ringed
+    tti_h = np.array([ (72.0 if r["tti_h"] is None else r["tti_h"]) for r in cohort ])  # never-isolated plotted at 72
     never = np.array([r["tti_h"] is None for r in cohort])
     fig, ax = plt.subplots(figsize=(7, 5))
     ax.scatter(area_H[~never], tti_h[~never], s=14, c="#4C78A8", alpha=0.6, label="isolated within horizon")
@@ -360,7 +348,7 @@ def _figures(cfg, cohort, tti_urg, area_H, label_iso, network_only, extent_only)
     fig.tight_layout(); fig.savefig(os.path.join(RESULTS, "fig_tti_vs_inundation.png"), dpi=130)
     plt.close(fig)
 
-    # Fig 2: rank-rank agreement
+    # rank-rank agreement
     from numpy import argsort
     rt = rankdata(-tti_urg); ra = rankdata(-area_H)
     fig, ax = plt.subplots(figsize=(6, 6))
