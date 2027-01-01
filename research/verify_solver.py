@@ -24,7 +24,7 @@ properties.
     pytest research/verify_solver.py -q
 """
 from __future__ import annotations
-import itertools, math, os, random, sys
+import itertools, math, os, random, subprocess, sys
 
 import numpy as np
 import networkx as nx
@@ -325,6 +325,63 @@ def check_monotonicity(n_trials=200, seed=1):
     return viol
 
 
+# NaN rejection
+#
+# A NaN failure time used to hang both solvers rather than raise: argsort puts NaN
+# last, the tie-grouping loop advances with `et[order[j]] == t`, and NaN == NaN is
+# False, so the group index never moves. The guards must reject NaN while still
+# accepting inf, which is the "edge never fails" sentinel the model depends on.
+#
+# Run in a subprocess with a timeout: if a guard is ever removed, the regression is
+# a hang, and an in-process assert would hang the suite instead of failing it.
+_NAN_PROBE = r"""
+import numpy as np, sys, math
+sys.path.insert(0, %r)
+from flood_seg.isolation_fast import tti_fast
+import isolation_engine as IE
+
+eu, ev = np.array([0, 1]), np.array([1, 2])
+safe = np.array([True, False, False])
+nodes, settl, safeset = ["a", "b", "c"], ["c"], {"a"}
+
+def engine(t):
+    return IE.time_to_isolation(
+        nodes, [IE.Edge("a", "b", t), IE.Edge("b", "c", 5.0)], settl, safeset)
+
+bad = []
+for name, call in [
+    ("tti_fast", lambda: tti_fast(3, eu, ev, np.array([np.nan, 5.0]), safe, [2])),
+    ("engine",   lambda: engine(float("nan"))),
+]:
+    try:
+        call(); bad.append(name + ": NaN accepted, no ValueError")
+    except ValueError:
+        pass
+
+# inf must still work, and must still give the same answer
+if tti_fast(3, eu, ev, np.array([np.inf, 5.0]), safe, [2])[2] != 5.0:
+    bad.append("tti_fast: inf no longer accepted / answer changed")
+if engine(IE.INF)["c"] != 5.0:
+    bad.append("engine: inf no longer accepted / answer changed")
+
+print("|".join(bad))
+"""
+
+
+def check_nan_rejected(timeout_s=30):
+    """Both solvers raise on NaN and still accept inf. Returns a list of failures."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    try:
+        r = subprocess.run([sys.executable, "-c", _NAN_PROBE % root],
+                           capture_output=True, text=True, timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        return ["NaN failure time HANGS the solver (guard missing or ineffective)"]
+    if r.returncode != 0:
+        return ["probe exited %d: %s" % (r.returncode, r.stderr.strip()[-300:])]
+    out = r.stdout.strip()
+    return [x for x in out.split("|") if x]
+
+
 # pytest hooks
 def test_fuzz_agreement():
     assert fuzz(500, seed=0) == []
@@ -336,6 +393,10 @@ def test_hand_cases():
 
 def test_monotonicity():
     assert check_monotonicity(200, seed=1) == []
+
+
+def test_nan_rejected():
+    assert check_nan_rejected() == []
 
 
 # CLI
@@ -374,6 +435,16 @@ if __name__ == "__main__":
             print(f"    {v}")
     else:
         print("PASS (no property violated in 200 trials)")
+
+    nn = check_nan_rejected()
+    print(f"[4] NaN rejected, inf still accepted .................. ", end="")
+    if nn:
+        ok = False
+        print(f"FAIL ({len(nn)})")
+        for x in nn:
+            print(f"    {x}")
+    else:
+        print("PASS (both solvers raise; inf unaffected)")
 
     print("\n" + ("ALL CHECKS PASSED" if ok else "SOME CHECKS FAILED"))
     sys.exit(0 if ok else 1)

@@ -44,7 +44,17 @@ def time_to_isolation(nodes, edges, settlements, safe_nodes):
 
     A maximum-bottleneck value, not a shortest path. Adding edges in descending
     t_fail, the edge that first joins s to a safe component carries TTI(s).
+
+    An edge t_fail may be inf (never fails) but not NaN: the tie-grouping below
+    compares failure times with ==, and NaN == NaN is False, so a NaN would stall
+    the sweep forever instead of raising.
     """
+    nan_edges = [e for e in edges if math.isnan(e.t_fail)]
+    if nan_edges:
+        raise ValueError(
+            "edge t_fail is NaN for %s; failure times must be real or inf"
+            % [(e.u, e.v) for e in nan_edges[:5]])
+
     dsu = _DSU(nodes)
     for s in safe_nodes:
         dsu.safe[s] = True

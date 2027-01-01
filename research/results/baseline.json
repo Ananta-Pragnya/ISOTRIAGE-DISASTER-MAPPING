@@ -8,7 +8,7 @@
   "topk": 20,
   "seed": 0
  },
- "wall_s": 4.1,
+ "wall_s": 11.8,
  "metrics": {
   "cohort_n": 386,
   "n_isolated_within_horizon": 208,
@@ -24,7 +24,7 @@
    "area_inund_now": 0.667
   },
   "internal_recovery_of_isolation_label": {
-   "note": "target = (TTI<=horizon); produced by the SAME model as TTI. Tautological for TTI; informative only as the inundation GAP.",
+   "note": "target = (TTI<=horizon), produced by the same model as TTI. Circular for TTI; informative only as the inundation gap.",
    "auc_area_inund_horizon": 0.529,
    "auc_area_inund_now": 0.724,
    "ap_area_inund_horizon": 0.572,
@@ -32,7 +32,7 @@
    "base_rate": 0.539
   },
   "decision_time_sweep": {
-   "note": "Inundation extent within buffer at increasing decision times vs the (TTI-defined) isolation outcome. AUC rises toward 1 as the snapshot approaches the horizon -- i.e. extent only matches connectivity once the flood is nearly complete; earlier, the network view carries extra signal.",
+   "note": "Inundation extent within buffer at increasing decision times vs the (TTI-defined) isolation outcome. MODEL-INTERNAL: predictor and label are both deterministic functions of the same spill-fill field f, so this is not a skill score and is not evidence about floods. It measures how badly a local area-average of f approximates a max-min path functional of f. AUC rises toward 1 as the snapshot approaches the horizon because once f is almost everywhere below the water level the two aggregations select the same places. Whether the divergence survives a calibrated flood field is untested.",
    "rows": [
     {
      "decision_h": 3.0,
@@ -65,7 +65,7 @@
    ]
   },
   "network_only_urgent": {
-   "description": "Top-20 by TTI (soonest to lose road access) but NOT top-20 by decision-time inundation -- places a local-flooding snapshot at t=12h would under-prioritise because their last route out is severed upstream before the place itself looks badly flooded.",
+   "description": "Top-20 by TTI (soonest to lose road access) but not top-20 by decision-time inundation -- places a local-flooding snapshot at t=12h would under-prioritise because their last route out is severed upstream before the place itself looks badly flooded.",
    "count": 4,
    "places": [
     {
@@ -107,7 +107,7 @@
    ]
   },
   "extent_only_flooded": {
-   "description": "Top-20 by decision-time inundation but NOT top-20 by TTI -- locally flooded at t=12h yet they retain a route to safe ground, so an extent-only trigger would over-prioritise them.",
+   "description": "Top-20 by decision-time inundation but not top-20 by TTI; locally flooded at t=12h yet they retain a route to safe ground, so an extent-only trigger would over-prioritise them.",
    "count": 4,
    "places": [
     {

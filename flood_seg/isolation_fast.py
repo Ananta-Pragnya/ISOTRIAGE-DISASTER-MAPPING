@@ -13,7 +13,17 @@ def tti_fast(n_nodes, eu, ev, et, safe_mask, query_nodes):
 
     eu, ev, et: per-edge endpoint and failure-time arrays. safe_mask: bool[n_nodes].
     0.0 = isolated from the start, inf = never isolated.
+
+    et may contain inf (an edge that never fails) but not NaN: the tie-grouping
+    below compares failure times with ==, and NaN == NaN is False, so a NaN would
+    stall the sweep forever instead of raising.
     """
+    et = np.asarray(et, dtype=float)
+    if np.isnan(et).any():
+        raise ValueError(
+            "et contains NaN at edge(s) %s; failure times must be real or inf"
+            % np.flatnonzero(np.isnan(et))[:5].tolist())
+
     SINK = n_nodes
     parent = np.arange(n_nodes + 1)
 

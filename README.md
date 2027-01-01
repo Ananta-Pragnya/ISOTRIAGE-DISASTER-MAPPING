@@ -69,6 +69,7 @@ a correction for it.
 Safe ground is `elevation ≥ 12.0 m`; horizon 48 h. The interface labels every modelled layer as
 modelled; no layer in the shipped build is presented as an observation it is not.
 
+<<<<<<< HEAD
 ## 3. Result: flood extent becomes informative only after the decision point
 
 The question the system was built to answer is whether the network step earns its place, or
@@ -112,9 +113,141 @@ places cut off from elsewhere.**
 | Hand-constructed edge cases | 10 cases × 4 solvers, exact |
 | Monotonicity (delay a closure / add an edge / add a destination never worsens `TTI`) | 200 trials, no violation |
 | Reference solver vs production engine | 300 random graphs, exact |
+=======
+## 3. Model-internal comparison: where a local average diverges from a path functional
+
+**This section is not evidence about floods.** It is a comparison of two readouts of the same
+model. Both quantities below — inundation extent at time `t`, and the isolation label
+`TTI ≤ horizon` — are deterministic functions of the *same* spill-fill field `f`
+(`research/baseline.py` states this in its docstring; the metric key in the results JSON is
+literally `internal_recovery_of_isolation_label`). No observation enters either side. Read this
+as a property of the model, not a skill score.
+
+What it does measure: **how badly a local area-average of `f` approximates a max-min path
+functional of `f`.** The two are both computed from `f`, so any divergence is attributable
+entirely to the *aggregation* — averaging over a 500 m buffer versus taking a minimum along a
+path and a maximum over paths. That is a real and non-obvious quantity, and it is the reason the
+network step exists. It is simply not a claim about Chennai.
+
+| Decision time | Water level | AUC of extent vs isolation label | Rank agreement (ρ) | Mean inundated fraction |
+|---:|---:|---:|---:|---:|
+| 3 h | 1.5 m | **0.611** | 0.548 | 0.010 |
+| 6 h | 3.0 m | 0.632 | 0.592 | 0.024 |
+| 12 h | 6.0 m | 0.724 | 0.669 | 0.086 |
+| 24 h | 12.0 m | **0.929** | 0.865 | 0.500 |
+
+`research/results/baseline.json`, cohort of 386 settlements, 208 isolated within 48 h.
+
+The two readouts agree only as the flood approaches completion: at 3 h the extent-based ordering
+is close to uninformative about the connectivity label (AUC 0.61), and by 24 h it is nearly
+equivalent (AUC 0.93) with half the area under water. In model terms, once `f` is almost
+everywhere below the water level, a local average and a path minimum select the same places,
+because almost every path is saturated. Earlier, they do not.
+
+Whether that divergence also holds under a *calibrated* flood field is the open question, and it
+cannot be settled here: a spill-fill field has no routing time, so its spatial correlation
+structure is terrain-shaped rather than flow-shaped. The divergence could be a property of floods
+or a property of bathtub fields. Section 7 states what input would separate the two.
+
+### The concrete disagreement, and its fragility
+
+At a 12 h decision point, four settlements are top-20 by `TTI` but outside the top-20 by local
+inundation — their last route out is severed upstream before the settlement itself looks badly
+flooded:
+
+| Settlement | TTI (h) | TTI rank | Extent rank | Inundated now |
+|---|---:|---:|---:|---:|
+| Govindan Nagar | 5.4 | 8 | 23 | 0.59 |
+| Stanley Nagar | 8.5 | 16 | 28 | 0.47 |
+| Swaminathan Nagar | 8.5 | 17 | 29 | 0.46 |
+| Udhayam Nagar | 8.9 | 18 | 24 | 0.58 |
+
+The converse set — locally flooded but still connected — is the **same size**, four settlements,
+and an earlier version of this section described it as marginal on the grounds that all four sit
+at rank 23 against a cut-off of 20. That reasoning does not hold. All four have `TTI` of exactly
+10.000 h, so they tie; ranks here are tie-averaged over the 386-settlement cohort, which is why
+they share rank 23 (true positions 22–25) and no settlement holds rank 22. The settlement at the
+rank-20 cut-off is Jayendra Colony at `TTI` 9.567 h, and one settlement, Kandanchavadi at
+9.915 h, lies between it and the tie. The whole margin from cut-off to tied group is **0.433 h,
+about 26 minutes** of model time on a 48 h horizon.
+
+The repository's own DEM-error ensemble (`research/results/sensitivity.json`, 25 draws at
+σ = 1.5 m) settles it against the original claim. Inclusion frequency in the top 20:
+
+| Settlement | set | top-20 in | median rank [p10–p90] |
+|---|---|---:|---:|
+| Govindan Nagar | network-only urgent | 96% | 10 [6–14] |
+| Swaminathan Nagar | network-only urgent | 72% | 18 [12–23] |
+| **Nehru Nagar Industrial Estate** | **extent-only flooded** | **68%** | **18 [13–25]** |
+| Udhayam Nagar | network-only urgent | 56% | 20 [12–26] |
+| **Judge's Colony** | **extent-only flooded** | **56%** | **19 [13–25]** |
+| Stanley Nagar | network-only urgent | 44% | 22 [17–33] |
+| MGR Nagar | extent-only flooded | 20% | 23 [19–26] |
+| Vikram Sarabhai Industrial Estate | extent-only flooded | 16% | 23 [19–26] |
+
+**The two sets interleave.** Two settlements the deterministic run places outside the top 20 are
+top-20 more often under DEM error than two the deterministic run places inside it — Nehru Nagar
+(68%) ahead of both Udhayam Nagar (56%) and Stanley Nagar (44%). The deterministic rank 23 is an
+artifact of the tie, and the tie is an artifact of the DEM, described next. The honest statement
+is the one §1 already implies and §6 repeats: `TTI` and extent disagree about *which* places are
+urgent, and this scenario does not establish a direction for the disagreement.
+
+**Why they tie at exactly 10.000 h.** The AWS terrain tiles are SRTM-derived, and SRTM is
+distributed in integer metres. Resampling to the 9.55 m analysis grid leaves **16.2% of DEM
+pixels sitting exactly on an integer metre**, and because every stage downstream *selects* a value
+rather than averaging one, that spike survives and concentrates:
+
+| stage | operator | exactly integer-metre |
+|---|---|---:|
+| DEM pixels | — | 16.2% |
+| road-node elevations | point sample | 20.5% |
+| flood thresholds `f` | min-bottleneck (selects a saddle) | 23.4% |
+| settlement `TTI` | max-min over `τ = f / rate` | **21.1%, all even hours** |
+
+Of the 208 isolated settlements in the 386-place cohort, 43 have `TTI` at an exact integer hour
+and **all 43 are even** — i.e. an exact integer water level. Under continuous inputs exact
+integers would be near-impossible, and any that occurred would split roughly evenly between odd
+and even hours. The `TTI = 10.000 h` tie is the plateau at a 5.0 m water level;
+there are larger ones at 20.0 h (7 settlements) and 22.0 h (7), and one *inside* the top 20 at
+6.000 h (three settlements sharing rank 11). This is the property advertised in §1 — `TTI` depends only on which edges
+are extreme — seen from its unflattering side: the solver inherits its bottleneck's quantisation
+intact instead of averaging it away. It is a DEM artifact, not a feature of the terrain, and it
+means rank cut-offs near a plateau are arbitrary. Recorded as F13 in
+[research/failure_register.md](research/failure_register.md).
+
+## 4. Verification: what is proved
+
+| Check | Result |
+|---|---|
+| Two algorithm families agree: union-find (2 implementations) vs threshold-sweep + BFS (2 implementations) | 500 random graphs, exact agreement |
+| **Union-find vs max-bottleneck Dijkstra on the full Chennai graph** | **386/386 settlements, exact; 0 disagreements** |
+| Hand-constructed edge cases | 10 cases × 4 solvers, exact |
+| Monotonicity (delay a closure / add an edge / add a destination never worsens `TTI`) | 200 trials, no violation |
+| Third union-find implementation vs production engine | 300 random graphs, exact |
+>>>>>>> 761b2e1 (Isolation and verification updates)
 | Rate invariance of the deterministic ranking | ρ = 1.000 at 0.3 / 0.5 / 0.8 m h⁻¹ |
 
 `python research/verify_solver.py` → `ALL CHECKS PASSED`.
+
+<<<<<<< HEAD
+Rate invariance is a **theorem, not a finding**: a monotone transform of `τ` commutes with both
+`min` and `max`, so the ranking cannot change. It is reported as a regression test on the
+implementation, not as evidence about the world.
+
+**Parameter sensitivity** (`research/results/sensitivity.json`): rank correlation against the
+baseline stays at ρ ≥ 0.87 for safe-ground elevation 10–14 m and ρ ≥ 0.94 for a regional
+elevation bias of ±1 m; top-20 overlap stays at 0.905–1.0. Under a 25-draw DEM-error ensemble,
+10 settlements are top-20 in every draw and 19 in some.
+
+## 5. Validation: what is absent
+
+=======
+The last row is the strongest of these and the only one at full scale. `tti_fast` (reverse-time
+union-find) and `bottleneck_tree` in `web/build_data.py` (multi-source maximum-bottleneck
+Dijkstra) compute `TTI` by unrelated methods and agree exactly at all 386 settlements on the
+122,140-node graph. Note what the first row does *not* say: the four solvers are two algorithms
+with two implementations each, so a flaw in the union-find *approach* would pass two of them.
+The Dijkstra comparison is what makes the cross-check span genuinely different algorithms.
 
 Rate invariance is a **theorem, not a finding**: a monotone transform of `τ` commutes with both
 `min` and `max`, so the ranking cannot change. It is reported as a regression test on the
@@ -127,6 +260,7 @@ elevation bias of ±1 m; top-20 overlap stays at 0.905–1.0. Under a 25-draw DE
 
 ## 5. Validation: what is absent
 
+>>>>>>> 761b2e1 (Isolation and verification updates)
 | | Verification | Validation |
 |---|---|---|
 | Question | Does the code compute `W(a)` correctly? | Does `W(a)` describe reality? |
@@ -222,7 +356,12 @@ web/                         browser viewer, runs from file://
 ## 9. Running it
 
 ```
+<<<<<<< HEAD
 pip install numpy rasterio requests networkx   # networkx: verification suite only
+=======
+pip install numpy rasterio requests              # core pipeline
+pip install networkx scipy matplotlib            # verification suite and figures
+>>>>>>> 761b2e1 (Isolation and verification updates)
 python run_all.py            # ingest, solve, write chennai_real/ (~10 min, network required)
 python research/verify_solver.py
 python research/baseline.py

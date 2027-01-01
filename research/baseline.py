@@ -252,8 +252,12 @@ def run(cfg: Config = Config()):
                       "mean_inund_fraction": round(float(a_td.mean()), 3)})
     metrics["decision_time_sweep"] = {
         "note": "Inundation extent within buffer at increasing decision times vs the (TTI-defined) isolation "
-                "outcome. AUC rises toward 1 as the snapshot approaches the horizon, so extent only matches "
-                "connectivity once the flood is nearly complete; earlier, the network view carries extra signal.",
+                "outcome. MODEL-INTERNAL: predictor and label are both deterministic functions of the same "
+                "spill-fill field f, so this is not a skill score and is not evidence about floods. It measures "
+                "how badly a local area-average of f approximates a max-min path functional of f. AUC rises "
+                "toward 1 as the snapshot approaches the horizon because once f is almost everywhere below the "
+                "water level the two aggregations select the same places. Whether the divergence survives a "
+                "calibrated flood field is untested.",
         "rows": sweep,
     }
 
